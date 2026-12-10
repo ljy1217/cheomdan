@@ -4,7 +4,7 @@
 
 첨단2-3의 `verify_frontier`가 매 호출마다 사용하는 `set`/`dict` 임시 구조를 sorted-array/two-way-merge 후보로 교체해 peak temporary memory를 줄이는 실험이다. 이전 알고리즘은 비교 대상으로 유지했고 캐시·전역 상태·정확성 완화는 추가하지 않았다.
 
-로컬 x86_64 시험에서 후보는 12개 입력 조합 모두 기존 frontier보다 `tracemalloc` peak를 낮췄다(3.0–59.3% 감소). SHA-256 호출 수와 입력 바이트 수는 기존 frontier와 같았고 정확성·오류 시험을 통과했다. 그 대신 중앙 실행 시간은 4.8–34.8% 느렸다. 따라서 전면 교체나 모바일 운영 채택은 권고하지 않는다. 메모리 상한이 우선인 선택 실행 경로의 추가 검토 후보로만 남긴다. ARM64 hosted CI 결과는 아래에서 독립 확인 후 추가한다.
+로컬 x86_64와 hosted Linux ARM64/x86_64 시험에서 후보는 12개 입력 조합 모두 기존 frontier보다 `tracemalloc` peak를 낮췄다(3.0–59.3% 감소). SHA-256 호출 수와 입력 바이트 수는 기존 frontier와 같았고 정확성·오류 시험을 통과했다. 그 대신 후보는 대체로 느렸다. 따라서 전면 교체나 모바일 운영 채택은 권고하지 않는다. 메모리 상한이 우선인 선택 실행 경로의 검토 후보로만 남긴다.
 
 ## 변경 범위
 
@@ -33,11 +33,40 @@
 
 모든 sizes/patterns에서 peak 감소는 3.0–59.3%, wall time 증가는 4.8–34.8%다. 실제 비교 수치는 `results-2-4-local-x86.csv` 및 `benchmark-2-4-local-console.txt`에서 확인한다. memory 수치는 Python `tracemalloc`의 verifier 임시 할당 추적치이며 RSS나 휴대폰 메모리가 아니다.
 
+## Hosted CI 독립 실행 결과
+
+검증 저장소는 `ljy1217/cheomdan` (GitHub repository ID `1490726044`)이다. 전용 브랜치 `worker2/compact-frontier-2-4`의 코드 커밋은 [`a37e38d`](https://github.com/ljy1217/cheomdan/commit/a37e38df0cb15c8f70d519b3d01926a206fad22d)이며, hosted workflow 실행 [48492334060](https://github.com/ljy1217/cheomdan/actions/runs/48492334060)은 x86_64와 ARM64 Linux 두 job 모두 성공했다. 각 job은 고정 seed로 64/256/1024/4096 leaves × contiguous/random/spaced × 5 repetitions × 4 methods의 240개 원시 행을 만들었다. CI 원시 자료는 `github-ci-x86.csv`, `github-ci-arm64.csv`다.
+
+4096 leaves 결과(각 값은 5회 median, 괄호는 min–max wall ms):
+
+| Runner / 입력 | 방식 | wall ms (범위) | CPU ms median | peak bytes | hash calls |
+|---|---|---:|---:|---:|---:|
+| ARM64 / contiguous | frontier | 4.854 (4.852–4.885) | 4.854 | 475,090 | 4,096 |
+| ARM64 / contiguous | compact | 5.650 (5.615–5.691) | 5.650 | 460,902 | 4,096 |
+| ARM64 / random | frontier | 7.930 (7.848–8.065) | 7.932 | 891,022 | 5,548 |
+| ARM64 / random | compact | 9.179 (9.131–11.337) | 9.181 | 554,841 | 5,548 |
+| ARM64 / spaced | frontier | 8.676 (8.611–8.749) | 8.678 | 1,002,994 | 6,143 |
+| ARM64 / spaced | compact | 10.129 (10.079–10.259) | 10.131 | 645,190 | 6,143 |
+| x86_64 / contiguous | frontier | 5.317 (5.227–5.560) | 5.316 | 475,090 | 4,096 |
+| x86_64 / contiguous | compact | 6.194 (6.096–6.278) | 6.192 | 460,902 | 4,096 |
+| x86_64 / random | frontier | 8.468 (8.247–8.920) | 8.466 | 891,022 | 5,548 |
+| x86_64 / random | compact | 9.877 (9.725–12.894) | 9.877 | 554,841 | 5,548 |
+| x86_64 / spaced | frontier | 9.559 (9.060–9.860) | 9.558 | 1,002,994 | 6,143 |
+| x86_64 / spaced | compact | 10.831 (10.765–12.198) | 10.830 | 645,190 | 6,143 |
+
+모든 크기와 패턴을 합한 hosted CI에서 peak 감소 범위는 2.99–59.25%였다. ARM64 12/12 조건에서 후보 wall 중앙값은 기존 대비 7.97–16.75% 느렸다. x86_64는 12개 중 11개가 느렸고, 64-leaf random 조건에서만 5.05% 빨랐다. 전체 x86_64 시간 차이는 -5.05%부터 +17.30%까지였다. 이 결과는 Linux hosted runner의 Python 할당 추적과 시간 값이며 휴대폰 성능으로 일반화하지 않는다.
+
+## 실패 및 재시험 기록
+
+- 초기 local benchmark는 timing 구간 중 `tracemalloc`을 활성화해 시간 수치를 오염시킬 수 있어 폐기했다. 계측 구간을 분리하고 warm-up을 적용한 뒤 final clean run 1회만 수행했으며, 폐기한 수치는 최종 판정/CSV에 포함하지 않았다.
+- 코드 검토에서 expected index 정렬 전에 원소 형식을 검증하지 않아 혼합 타입이 예외를 일으킬 수 있는 결함이 발견됐다. 정렬 전 `_valid_index` guard를 넣고 `(0, "bad")`, `bool`, `object()` 거부 시험을 추가했다. 수정 후 최종 local unit/benchmark 실행과 CI를 통과했다.
+- 이후 재시도나 benchmark 반복은 하지 않았다. CI에서 실패한 job은 없었다.
+
 ## 정확성·보안 및 한계
 
 측정된 각 method는 같은 leaves, root, expected indices를 입력받는다. 후보가 매회 `True`를 내고 hash count/input bytes가 기존 frontier와 같다. 단위시험은 malformed proof, sibling 개수/좌표, duplicate/missing/extra, wrong root와 index 입력을 거부한다. 후보는 지원 범위를 확장하지 않으며 기존의 complete power-of-two trees만 처리한다.
 
-ARM64 Linux Actions 결과, commit 및 실행 링크는 supervisor addendum에서 확인한다. 실제 휴대폰·Android·wire bytes·네트워크·RSS·배터리·전력·열·동시 실행은 미실시다. 적은 임시 메모리의 대가로 늘어난 시간은 업무 조건에 따라 불리할 수 있다. 보안상 검증 작업은 생략하지 않는다.
+실제 휴대폰·Android·wire bytes·네트워크·RSS·배터리·전력·열·동시 실행은 미실시다. 적은 임시 메모리의 대가로 늘어난 시간은 업무 조건에 따라 불리할 수 있다. 보안상 검증 작업은 생략하지 않는다.
 
 ## 라이선스·재사용
 
@@ -45,4 +74,4 @@ ARM64 Linux Actions 결과, commit 및 실행 링크는 supervisor addendum에�
 
 ## 채택 판단
 
-메모리 절감은 로컬 x86_64에서 입증됐지만 실행 시간은 더 느리다. ARM64 hosted runner에서 재현 여부 확인 후에도 휴대폰 결과로 일반화하지 않는다. production 기본 경로로 승격하지 않으며, 최고 책임자의 검토 전에는 기존/신규 경로 모두 운영에 합치지 않는다.
+메모리 절감은 로컬 x86_64 및 Linux hosted ARM64/x86_64에서 입증됐지만 후보는 대부분 느리다. 운영 적용을 승인하지 않고 production 기본 경로로 승격하지 않는다. 이 워커의 실험 결론은 메모리 상한이 핵심인 제한 조건에서 별도 평가할 만한 후보라는 데 그친다.
