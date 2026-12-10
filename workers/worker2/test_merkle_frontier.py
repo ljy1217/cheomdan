@@ -2,7 +2,8 @@ import unittest
 from dataclasses import replace
 from merkle_frontier import (Metrics, InclusionProof, build_tree, individual_proof,
     make_frontier, verify_individual, verify_shared_paths, verify_frontier,
-    verify_frontier_compact)
+    verify_frontier_compact, FrontierProof, leaf_hash, node_hash, MAX_TREE_SIZE,
+    MAX_BATCH_ITEMS, MAX_FRONTIER_NODES, MAX_LEAF_BYTES, MAX_TOTAL_LEAF_BYTES)
 from experiments.rejected_hash_streaming import verify_frontier_streaming
 
 class MerkleTests(unittest.TestCase):
@@ -109,6 +110,86 @@ class MerkleTests(unittest.TestCase):
     self.assertEqual(d.hash_payload_allocations,c.hash_payload_allocations)
     self.assertFalse(verify_frontier_compact(f,bytes([levels[-1][0][0]^1])+levels[-1][0][1:],ix))
     self.assertFalse(verify_frontier_compact(f,levels[-1][0],ix[:-1]))
+
+ def test_tree_height_limit_inclusive_and_overflow_fails_closed(self):
+    n=MAX_TREE_SIZE; leaf=b"edge"; siblings=tuple(bytes([i])*32 for i in range(n.bit_length()-1))
+    current=leaf_hash(leaf)
+    for sibling in siblings: current=node_hash(current,sibling)
+    p=InclusionProof(0,leaf,siblings)
+    self.assertTrue(verify_individual(p,n,current))
+    self.assertTrue(verify_shared_paths((p,),n,current,(0,)))
+    frontier=tuple((level,1,sibling) for level,sibling in enumerate(siblings))
+    fp=FrontierProof(n,((0,leaf),),frontier)
+    self.assertTrue(verify_frontier(fp,current,(0,)))
+    self.assertTrue(verify_frontier_compact(fp,current,(0,)))
+    too_large=n*2
+    measured=Metrics()
+    self.assertFalse(verify_individual(InclusionProof(0,leaf,()),too_large,current,measured))
+    self.assertEqual(measured.hash_calls,0)
+    self.assertFalse(verify_shared_paths((InclusionProof(0,leaf,()),),too_large,current,(0,),measured))
+    self.assertEqual(measured.hash_calls,0)
+    oversized=FrontierProof(too_large,((0,leaf),),())
+    self.assertFalse(verify_frontier(oversized,current,(0,),measured))
+    self.assertEqual(measured.hash_calls,0)
+    self.assertFalse(verify_frontier_compact(oversized,current,(0,),measured))
+    self.assertEqual(measured.hash_calls,0)
+    huge_integer=1<<1_000_000
+    self.assertFalse(verify_individual(InclusionProof(0,leaf,()),huge_integer,current))
+    self.assertFalse(verify_frontier(FrontierProof(16,((0,leaf),),()),current,(huge_integer,)))
+
+ def test_batch_limit_inclusive_and_overflow_fails_closed(self):
+    n=MAX_BATCH_ITEMS; leaves=tuple(b"x" for _ in range(n)); levels=build_tree(leaves)
+    indices=tuple(range(n)); picked=tuple(enumerate(leaves)); proofs=tuple(
+      individual_proof(i,leaf,levels) for i,leaf in picked)
+    frontier=make_frontier(n,picked,levels)
+    self.assertTrue(verify_shared_paths(proofs,n,levels[-1][0],indices))
+    self.assertTrue(verify_frontier(frontier,levels[-1][0],indices))
+    self.assertTrue(verify_frontier_compact(frontier,levels[-1][0],indices))
+    larger=MAX_BATCH_ITEMS+1; too_many_indices=tuple(range(larger))
+    too_many_proofs=(None,)*larger
+    self.assertFalse(verify_shared_paths(too_many_proofs,larger*2,b"r"*32,too_many_indices))
+    over=FrontierProof(larger*2,tuple((i,b"x") for i in range(larger)),())
+    measured=Metrics()
+    self.assertFalse(verify_frontier(over,b"r"*32,too_many_indices,measured))
+    self.assertEqual(measured.hash_calls,0)
+    self.assertFalse(verify_frontier_compact(over,b"r"*32,too_many_indices,measured))
+    self.assertEqual(measured.hash_calls,0)
+
+ def test_frontier_and_leaf_byte_caps(self):
+    root=b"r"*32; leaves=((0,b"x"),); indices=(0,)
+    huge_frontier=FrontierProof(MAX_TREE_SIZE,leaves,
+      ((0,1,b"x"*32),)*(MAX_FRONTIER_NODES+1))
+    measured=Metrics()
+    self.assertFalse(verify_frontier(huge_frontier,root,indices,measured))
+    self.assertEqual(measured.hash_calls,0)
+    self.assertFalse(verify_frontier_compact(huge_frontier,root,indices,measured))
+    self.assertEqual(measured.hash_calls,0)
+    max_leaf=b"z"*MAX_LEAF_BYTES; exact_root=leaf_hash(max_leaf)
+    self.assertTrue(verify_individual(InclusionProof(0,max_leaf,()),1,exact_root))
+    self.assertFalse(verify_individual(InclusionProof(0,max_leaf+b"z",()),1,exact_root))
+    self.assertFalse(verify_shared_paths((InclusionProof(0,max_leaf+b"z",()),),1,exact_root,(0,)))
+    exact_leaves=tuple(b"a"*MAX_LEAF_BYTES for _ in range(16))
+    exact_levels=build_tree(exact_leaves); exact_indices=tuple(range(16))
+    exact_picked=tuple(enumerate(exact_leaves)); exact_proofs=tuple(
+      individual_proof(i,leaf,exact_levels) for i,leaf in exact_picked)
+    exact_frontier=make_frontier(16,exact_picked,exact_levels)
+    self.assertEqual(sum(map(len,exact_leaves)),MAX_TOTAL_LEAF_BYTES)
+    self.assertTrue(verify_shared_paths(exact_proofs,16,exact_levels[-1][0],exact_indices))
+    self.assertTrue(verify_frontier(exact_frontier,exact_levels[-1][0],exact_indices))
+    self.assertTrue(verify_frontier_compact(exact_frontier,exact_levels[-1][0],exact_indices))
+    over_leaves=(*exact_leaves,b"b",*(b"c" for _ in range(15)))
+    over_levels=build_tree(over_leaves); over_indices=tuple(range(17))
+    over_picked=tuple((i,over_leaves[i]) for i in over_indices)
+    over_proofs=tuple(individual_proof(i,leaf,over_levels) for i,leaf in over_picked)
+    over_frontier=make_frontier(32,over_picked,over_levels)
+    self.assertEqual(sum(map(len,over_leaves[:17])),MAX_TOTAL_LEAF_BYTES+1)
+    measured=Metrics()
+    self.assertFalse(verify_shared_paths(over_proofs,32,over_levels[-1][0],over_indices,measured))
+    self.assertEqual(measured.hash_calls,0)
+    self.assertFalse(verify_frontier(over_frontier,over_levels[-1][0],over_indices,measured))
+    self.assertEqual(measured.hash_calls,0)
+    self.assertFalse(verify_frontier_compact(over_frontier,over_levels[-1][0],over_indices,measured))
+    self.assertEqual(measured.hash_calls,0)
 
  def test_streaming_hash_candidate_exact_reference_parity(self):
     _,root,_,f=self.fixture(); expected=tuple(i for i,_ in f.leaves)

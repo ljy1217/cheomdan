@@ -3,6 +3,15 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 
+# Verifier resource policy. The 2-4/2-6 matrix exercised at most 4,096 leaves,
+# 2,048 selected leaves, and 45-byte input leaves. Limits leave substantial
+# headroom while bounding attacker-controlled validation and hashing work.
+MAX_TREE_SIZE = 1 << 16              # height <= 16 (16x measured tree size)
+MAX_BATCH_ITEMS = 1 << 12            # 4,096 proofs/selected leaves
+MAX_FRONTIER_NODES = MAX_BATCH_ITEMS * 16
+MAX_LEAF_BYTES = 1 << 20             # 1 MiB per leaf
+MAX_TOTAL_LEAF_BYTES = 16 << 20      # 16 MiB per verification call
+
 
 @dataclass
 class Metrics:
@@ -61,9 +70,9 @@ def individual_proof(index: int, leaf: bytes, levels) -> InclusionProof:
 
 
 def verify_individual(proof: InclusionProof, tree_size: int, root: bytes, m: Metrics | None = None) -> bool:
-    if type(proof) is not InclusionProof or not _valid_size(tree_size) or type(root) is not bytes or len(root)!=32 or not _valid_metrics(m) or not _valid_index(proof.index,tree_size): return False
+    if type(proof) is not InclusionProof or not _valid_verifier_size(tree_size) or type(root) is not bytes or len(root)!=32 or not _valid_metrics(m) or not _valid_index(proof.index,tree_size): return False
     height=tree_size.bit_length()-1
-    if type(proof.siblings) is not tuple or len(proof.siblings)!=height or type(proof.leaf) is not bytes: return False
+    if type(proof.siblings) is not tuple or len(proof.siblings)!=height or not _valid_leaf(proof.leaf): return False
     if any(type(x) is not bytes or len(x)!=32 for x in proof.siblings): return False
     current=leaf_hash(proof.leaf,m); i=proof.index
     for sibling in proof.siblings:
@@ -75,11 +84,17 @@ def verify_individual(proof: InclusionProof, tree_size: int, root: bytes, m: Met
 def verify_shared_paths(proofs: tuple[InclusionProof,...], tree_size: int, root: bytes,
                         expected_indices: tuple[int,...], m: Metrics | None = None) -> bool:
     """Batch-verify ordinary paths, coalescing exact common ancestors in this call only."""
-    if not _valid_size(tree_size) or type(root) is not bytes or len(root)!=32 or not _valid_metrics(m) or type(proofs) is not tuple or not proofs or not _expected_set(expected_indices,tree_size): return False
+    if (not _valid_verifier_size(tree_size) or type(root) is not bytes or len(root)!=32
+            or not _valid_metrics(m) or type(proofs) is not tuple or not proofs
+            or len(proofs)>MAX_BATCH_ITEMS or not _valid_expected_indices(expected_indices,tree_size)):
+        return False
     height=tree_size.bit_length()-1; by_index={}
+    total_leaf_bytes=0
     for p in proofs:
         if type(p) is not InclusionProof: return False
-        if not _valid_index(p.index,tree_size) or p.index in by_index or type(p.leaf) is not bytes: return False
+        if not _valid_index(p.index,tree_size) or p.index in by_index or not _valid_leaf(p.leaf): return False
+        total_leaf_bytes+=len(p.leaf)
+        if total_leaf_bytes>MAX_TOTAL_LEAF_BYTES: return False
         if type(p.siblings) is not tuple or len(p.siblings)!=height or any(type(x) is not bytes or len(x)!=32 for x in p.siblings): return False
         by_index[p.index]=p
     if set(by_index)!=set(expected_indices) or len(by_index)!=len(expected_indices): return False
@@ -121,12 +136,20 @@ def _verify_frontier_with_hash(proof: FrontierProof, root: bytes,
                                leaf_hash_fn, node_hash_fn) -> bool:
     if type(proof) is not FrontierProof: return False
     n=proof.tree_size
-    if not _valid_size(n) or type(root) is not bytes or len(root)!=32 or not _valid_metrics(m) or type(proof.leaves) is not tuple or not proof.leaves or type(proof.frontier) is not tuple or not _expected_set(expected_indices,n): return False
+    if (not _valid_verifier_size(n) or type(root) is not bytes or len(root)!=32
+            or not _valid_metrics(m) or type(proof.leaves) is not tuple or not proof.leaves
+            or len(proof.leaves)>MAX_BATCH_ITEMS or type(proof.frontier) is not tuple
+            or len(proof.frontier)>MAX_FRONTIER_NODES
+            or not _valid_expected_indices(expected_indices,n)):
+        return False
     positions=set()
+    total_leaf_bytes=0
     for item in proof.leaves:
         if type(item) is not tuple or len(item)!=2: return False
         i,leaf=item
-        if not _valid_index(i,n) or i in positions or type(leaf) is not bytes: return False
+        if not _valid_index(i,n) or i in positions or not _valid_leaf(leaf): return False
+        total_leaf_bytes+=len(leaf)
+        if total_leaf_bytes>MAX_TOTAL_LEAF_BYTES: return False
         positions.add(i)
     if positions!=set(expected_indices) or len(positions)!=len(expected_indices): return False
     frontier={}
@@ -166,28 +189,31 @@ def verify_frontier_compact(proof: FrontierProof, root: bytes,
                             expected_indices: tuple[int,...],
                             m: Metrics | None = None) -> bool:
     """Verify a frontier using sorted arrays and a two-way merge, without maps/sets."""
-    if (type(proof) is not FrontierProof or not _valid_size(proof.tree_size)
+    if (type(proof) is not FrontierProof or not _valid_verifier_size(proof.tree_size)
             or type(root) is not bytes or len(root) != 32 or not _valid_metrics(m)
             or type(proof.leaves) is not tuple or not proof.leaves
-            or type(proof.frontier) is not tuple or type(expected_indices) is not tuple
-            or not expected_indices):
+            or len(proof.leaves)>MAX_BATCH_ITEMS or type(proof.frontier) is not tuple
+            or len(proof.frontier)>MAX_FRONTIER_NODES
+            or not _valid_expected_indices(expected_indices,proof.tree_size)):
         return False
 
     n = proof.tree_size
     height = n.bit_length() - 1
-    if any(not _valid_index(index, n) for index in expected_indices):
-        return False
     expected = sorted(expected_indices)
     if any(expected[i - 1] == expected[i] for i in range(1, len(expected))):
         return False
 
     # Validate before sorting so malformed heterogeneous objects fail closed.
     leaf_rows = []
+    total_leaf_bytes=0
     for item in proof.leaves:
         if type(item) is not tuple or len(item) != 2:
             return False
         index, leaf = item
-        if not _valid_index(index, n) or type(leaf) is not bytes:
+        if not _valid_index(index, n) or not _valid_leaf(leaf):
+            return False
+        total_leaf_bytes+=len(leaf)
+        if total_leaf_bytes>MAX_TOTAL_LEAF_BYTES:
             return False
         leaf_rows.append((index, leaf))
     leaf_rows.sort(key=lambda item: item[0])
@@ -283,10 +309,17 @@ def verify_frontier_compact(proof: FrontierProof, root: bytes,
 
 
 def _valid_size(n): return type(n) is int and n>0 and n&(n-1)==0
-def _valid_index(i,n): return type(i) is int and 0<=i<n
+def _valid_verifier_size(n):
+    return (type(n) is int and n>0 and n.bit_length()<=MAX_TREE_SIZE.bit_length()
+            and n<=MAX_TREE_SIZE and n&(n-1)==0)
+def _valid_leaf(leaf): return type(leaf) is bytes and len(leaf)<=MAX_LEAF_BYTES
+def _valid_index(i,n):
+    return type(i) is int and i>=0 and i.bit_length()<=n.bit_length() and i<n
 def _valid_metrics(m):
     return m is None or (type(m) is Metrics and all(
         type(value) is int and value >= 0
         for value in (m.hash_calls, m.hash_input_bytes, m.hash_payload_allocations)))
 def _expected_set(indices,n):
     return type(indices) is tuple and bool(indices) and all(_valid_index(i,n) for i in indices) and len(set(indices))==len(indices)
+def _valid_expected_indices(indices,n):
+    return type(indices) is tuple and 0<len(indices)<=MAX_BATCH_ITEMS and _expected_set(indices,n)
