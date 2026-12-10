@@ -38,7 +38,7 @@ e03f9be94805ee7a776455b62b156acc0537244d0bc7987a488fbfa3122e8569  ./scripts/buil
 af70f1265f4c97800da7063a15108980441f127a645ce81b456cc5997791a25e  ./workers/worker1/ATT26-CI-RESULTS.md
 f127127e237a4bce7315834e17047f5847b9e67f41cce198a963bcc4b82bd2cf  ./workers/worker1/ATT27-CI-RESULTS.md
 f3dc8429c5279e26be1c2d01ca057e404a5243904fece2bd0c3c76a6ff2c1df6  ./workers/worker1/REPORT.md
-381f490c8d994aa7971bba1f7d0ae1a6270ccd9731e4ed6a27d9c309ad61b380  ./workers/worker1/SHA256SUMS
+03bd6784997750f9d49a3dd093a338f01b150585ac4897a7c85964adedc4c972  ./workers/worker1/SHA256SUMS
 4443bf73fb084bcc9b56051d869b3cf619f22afe371fe42efc8fc3247fd57552  ./workers/worker1/android-runtime/.gitignore
 1c049641130e2b0a90a4527c9ec5238790c1867424fab04d0ca6b8fa33af1e73  ./workers/worker1/android-runtime/ATT25-RELIABILITY.md
 1672b541d486fc58d296b7031123b48913968dcecf3a08b3c2dcdb7318bb889f  ./workers/worker1/android-runtime/BASELINE-INTEGRITY.md
