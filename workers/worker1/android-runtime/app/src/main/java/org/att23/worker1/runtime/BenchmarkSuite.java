@@ -55,8 +55,8 @@ final class BenchmarkSuite {
                 byte[] expected = BenchmarkOperations.baseline(records);
                 ByteBuffer direct = BenchmarkOperations.pack(records);
                 ByteBuffer directOutput = ByteBuffer.allocateDirect(count * 32);
-                BenchmarkOperations.require(BenchmarkOperations.sameBytes(expected,
-                        NativeBatch.digestFixedBatch(direct, directOutput, count, width)),
+                NativeBatch.digestFixedBatch(direct, directOutput, count, width);
+                BenchmarkOperations.require(BenchmarkOperations.sameBytes(expected, directOutput),
                         "baseline/candidate mismatch before timing: width=" + width + " count=" + count);
 
                 for (int i = 0; i < WARMUPS; i++) {

@@ -62,7 +62,7 @@ e03f9be94805ee7a776455b62b156acc0537244d0bc7987a488fbfa3122e8569  ./scripts/buil
 af70f1265f4c97800da7063a15108980441f127a645ce81b456cc5997791a25e  ./workers/worker1/ATT26-CI-RESULTS.md
 f127127e237a4bce7315834e17047f5847b9e67f41cce198a963bcc4b82bd2cf  ./workers/worker1/ATT27-CI-RESULTS.md
 f3dc8429c5279e26be1c2d01ca057e404a5243904fece2bd0c3c76a6ff2c1df6  ./workers/worker1/REPORT.md
-5e4f7fda1b36c251a0818a635976cb130224a680857f68c74a9e2527b9e5026a  ./workers/worker1/SHA256SUMS
+381f490c8d994aa7971bba1f7d0ae1a6270ccd9731e4ed6a27d9c309ad61b380  ./workers/worker1/SHA256SUMS
 87a84e7fb8b3bf26fc06187d3326a4194ae32f5b20a11b895c189b757bda7e46  ./workers/worker1/android/CMakeLists.txt
 a8c4ed9cdcd38362564484f691bb3a219efc1a54f76a5c613e62c8a55b1d97a4  ./workers/worker1/android/NativeBatch.java
 4649ec0019114fd4c8359a365d936b0595771f31aa42986dda68dffef36d2e58  ./workers/worker1/android/README.md
@@ -79,7 +79,7 @@ e2175f6792d0b3336becf5eef53eca391e18d1b84a03320e75520664c71a4c4c  ./workers/work
 a5540a35099236a48deb6ae33788911247bb02ba632960334589746188ff912a  ./workers/worker1/android-runtime/app/src/main/java/org/att23/worker1/runtime/BenchmarkOperations.java
 f467b4b63df9bf91b20518989e8e6f8773b76b28459ba57485b03e92f74bd3ce  ./workers/worker1/android-runtime/app/src/main/java/org/att23/worker1/runtime/BenchmarkResultStore.java
 ceb4fc448a770a1308985932c0d881a70729d0cba49f7db91f7749719c4cd31d  ./workers/worker1/android-runtime/app/src/main/java/org/att23/worker1/runtime/BenchmarkStatistics.java
-a5b702f4246cf46c6d949083bdcdbd595a291c4c9241f6ec341bddc05b275242  ./workers/worker1/android-runtime/app/src/main/java/org/att23/worker1/runtime/BenchmarkSuite.java
+36354abe9f4ab6c7eb42a53f96f1f8d88fc254309d6680d3f6c7125642eb51d4  ./workers/worker1/android-runtime/app/src/main/java/org/att23/worker1/runtime/BenchmarkSuite.java
 7b84a70fa59d05c7c675952f4a6ad58106714abc9a5fae301f44dee8b5faa298  ./workers/worker1/android-runtime/app/src/main/java/org/att23/worker1/runtime/DeviceTelemetry.java
 430f82ac66e0ed9c14a580ca8769fc2b7ea45efb93b729d2a49ea15098a49aa6  ./workers/worker1/android-runtime/build.gradle
 a81d4d2187d143139df3efe8543f5938c78d7bbd85a8ac9b433cccb37ce6f1d2  ./workers/worker1/android-runtime/gradle.properties

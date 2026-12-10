@@ -17,7 +17,7 @@ e2175f6792d0b3336becf5eef53eca391e18d1b84a03320e75520664c71a4c4c  ./android-runt
 a5540a35099236a48deb6ae33788911247bb02ba632960334589746188ff912a  ./android-runtime/app/src/main/java/org/att23/worker1/runtime/BenchmarkOperations.java
 f467b4b63df9bf91b20518989e8e6f8773b76b28459ba57485b03e92f74bd3ce  ./android-runtime/app/src/main/java/org/att23/worker1/runtime/BenchmarkResultStore.java
 ceb4fc448a770a1308985932c0d881a70729d0cba49f7db91f7749719c4cd31d  ./android-runtime/app/src/main/java/org/att23/worker1/runtime/BenchmarkStatistics.java
-a5b702f4246cf46c6d949083bdcdbd595a291c4c9241f6ec341bddc05b275242  ./android-runtime/app/src/main/java/org/att23/worker1/runtime/BenchmarkSuite.java
+36354abe9f4ab6c7eb42a53f96f1f8d88fc254309d6680d3f6c7125642eb51d4  ./android-runtime/app/src/main/java/org/att23/worker1/runtime/BenchmarkSuite.java
 7b84a70fa59d05c7c675952f4a6ad58106714abc9a5fae301f44dee8b5faa298  ./android-runtime/app/src/main/java/org/att23/worker1/runtime/DeviceTelemetry.java
 430f82ac66e0ed9c14a580ca8769fc2b7ea45efb93b729d2a49ea15098a49aa6  ./android-runtime/build.gradle
 a81d4d2187d143139df3efe8543f5938c78d7bbd85a8ac9b433cccb37ce6f1d2  ./android-runtime/gradle.properties
