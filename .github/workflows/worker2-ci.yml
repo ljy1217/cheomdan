@@ -32,11 +32,13 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: arm64-linux
     runs-on: ${{ matrix.runner }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Verify exact repository and checkout event ref
         run: |
           set -eu
-          REPO_ID="$(curl --fail --silent --show-error "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+          REPO_ID="$(curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
           test "$REPO_ID" = "1490726044"
           git init "$RUNNER_TEMP/cheomdan-src"
           git -C "$RUNNER_TEMP/cheomdan-src" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
