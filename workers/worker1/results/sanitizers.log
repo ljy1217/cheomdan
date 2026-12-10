@@ -1,0 +1,14 @@
++ set -eu
++ dirname -- ./run_sanitizers.sh
++ CDPATH= cd -- .
++ pwd
++ ROOT=/workspace/scratch/642e796acf8a/work/worker1-deliverable/workers/worker1
++ cd /workspace/scratch/642e796acf8a/work/worker1-deliverable/workers/worker1
++ pkg-config --cflags openssl
++ OPENSSL_CFLAGS=
++ pkg-config --libs openssl
++ OPENSSL_LIBS=-lssl -lcrypto 
++ CC=cc
++ cc -O1 -g -std=c11 -Wall -Wextra -Werror -fno-omit-frame-pointer -fsanitize=address,undefined -Isrc src/stride_batch.c src/bench.c -lssl -lcrypto -o worker1-bench-sanitized
++ ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./worker1-bench-sanitized --self-test
+SELFTEST PASS empty vector, zero batch, equality, null/stride/overflow/output rejection

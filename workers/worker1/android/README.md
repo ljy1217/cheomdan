@@ -1,0 +1,29 @@
+# Android JNI ABI scaffold
+
+This directory adds JNI entry points for the same per-record and fixed-stride SHA-256 APIs tested by the host harness. It does not add or change a hashing algorithm.
+
+- `NativeBatch.digestOne(byte[])`: intended one JNI entry per record.
+- `NativeBatch.digestFixedBatch(ByteBuffer, count, recordBytes)`: one JNI entry for a direct, packed buffer of equal-width records. The native function reads from the direct buffer's base address. Pass a direct buffer whose first byte is the first record; use a direct `slice()` when consuming a source buffer's current position/remaining range.
+- Both return a Java `byte[]` containing concatenated 32-byte digests in record order. The caller splits it into records.
+- Invalid count, stride, buffer type/capacity, and output size are rejected. A VM failure acquiring array elements is returned with its pending exception; digest/backend failures surface as `IllegalStateException`.
+
+For batch output, native code writes through GetByteArrayElements on the newly created result. Success releases with mode 0 (commit), and a digest failure releases with JNI_ABORT before returning no array. This removes the wrapper's explicit native output malloc and SetByteArrayRegion copy. JNI may return direct Java array storage or a temporary VM copy, so the total allocation/copy reduction depends on ART and has not been measured here. See ../REPORT.md for the source review and isolated host C staging control.
+
+## NDK ARM64 cross-build
+
+`build-android-arm64.sh` follows the existing 첨단2-2 ARM64 build recipe: NDK 27.3.13750724, Android API 26, OpenSSL 3.5.10, archive SHA-256 `809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03`, and static `libcrypto.a`. It checks the downloaded archive digest, invokes CMake using the NDK toolchain, links the shared batch core, and verifies that the output ELF machine is AArch64.
+
+On a Linux x64 CI runner with NDK 27.3.13750724 installed at the conventional SDK path (or with `ANDROID_NDK_ROOT` set), run:
+
+```sh
+cd workers/worker1
+./android/build-android-arm64.sh
+```
+
+Required runner tools are Bash, curl, tar, sha256sum, make, Perl, CMake 3.22+, and NDK 27.3.13750724. The script emits `ANDROID_NDK_CROSS_COMPILE_PASS` and the `.so` artifact path on a successful ABI build. This step is suitable for a CI job that checks out this deliverable and invokes the script. Preserve the full build log as a CI artifact.
+
+## What a successful build means
+
+An NDK cross-build and AArch64 ELF check confirm that the native library compiles and links for the Android arm64-v8a ABI. They do **not** execute JNI, compile the Java class as part of an Android app, validate APK packaging, or establish runtime compatibility/performance on a phone. Phone runtime requires an Android app/test APK that loads this library, packages its matching arm64-v8a `.so`, calls both methods, compares all digest bytes, and handles invalid-input cases on a physical device or emulator. Battery and thermal testing is a separate step and is not included here.
+
+The current host does not have CMake, Android NDK/SDK, adb, or a Java/JNI toolchain. Therefore the new wrapper and NDK build remain uncompiled and unrun in this work session. There is no claim that the cross-build or device runtime has passed.

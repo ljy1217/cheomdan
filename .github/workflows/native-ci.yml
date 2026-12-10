@@ -7,7 +7,9 @@ on:
       - "worker1/**"
     paths:
       - "baseline/첨단2-2/worker1/**"
-      - "workers/worker1/**"
+      - "workers/worker1/src/**"
+      - "workers/worker1/run*.sh"
+      - "workers/worker1/android/**"
       - "scripts/build-android-arm64.sh"
       - ".github/workflows/native-ci.yml"
   pull_request:
@@ -15,7 +17,9 @@ on:
       - main
     paths:
       - "baseline/첨단2-2/worker1/**"
-      - "workers/worker1/**"
+      - "workers/worker1/src/**"
+      - "workers/worker1/run*.sh"
+      - "workers/worker1/android/**"
       - "scripts/build-android-arm64.sh"
       - ".github/workflows/native-ci.yml"
   workflow_dispatch:
@@ -43,7 +47,9 @@ jobs:
           git -C "$RUNNER_TEMP/cheomdan-src" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git -C "$RUNNER_TEMP/cheomdan-src" fetch --depth=1 origin "$GITHUB_REF"
           git -C "$RUNNER_TEMP/cheomdan-src" checkout --detach FETCH_HEAD
-          echo "repository=$GITHUB_REPOSITORY expected_id=1490726044"
+          REPO_ID="$(curl --fail --silent --show-error "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+          test "$REPO_ID" = "1490726044"
+          echo "repository=$GITHUB_REPOSITORY repository_id=$REPO_ID"
           echo "commit=$(git -C "$RUNNER_TEMP/cheomdan-src" rev-parse HEAD)"
           echo "runner_arch=$(uname -m)"
       - name: Install host OpenSSL development files
@@ -76,6 +82,70 @@ jobs:
             $(pkg-config --cflags --libs openssl) -o "$RUNNER_TEMP/att2-host-bench-sanitized"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/att2-host-bench-sanitized" --self-test
 
+  worker1-fixed-stride:
+    name: Fixed-stride candidate (${{ matrix.arch }})
+    if: startsWith(github.ref, 'refs/heads/worker1/')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: arm64-linux
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout exact public repository event ref
+        run: |
+          set -eu
+          git init "$RUNNER_TEMP/cheomdan-src"
+          git -C "$RUNNER_TEMP/cheomdan-src" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -C "$RUNNER_TEMP/cheomdan-src" fetch --depth=1 origin "$GITHUB_REF"
+          git -C "$RUNNER_TEMP/cheomdan-src" checkout --detach FETCH_HEAD
+          REPO_ID="$(curl --fail --silent --show-error "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+          test "$REPO_ID" = "1490726044"
+          echo "repository=$GITHUB_REPOSITORY repository_id=$REPO_ID"
+          echo "commit=$(git -C "$RUNNER_TEMP/cheomdan-src" rev-parse HEAD)"
+          echo "runner_arch=$(uname -m)"
+      - name: Install host OpenSSL development files
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev
+      - name: Compile, verify and retain 270 candidate rows
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/cheomdan-src/workers/worker1"
+          sh ./run.sh
+          python3 - results/raw_trials.csv <<'PY'
+          import csv, sys
+          with open(sys.argv[1], newline='') as f:
+              rows = list(csv.DictReader(f))
+          assert len(rows) == 270, f"expected 270 rows, got {len(rows)}"
+          assert all(r["outputs_equal"] == "true" for r in rows), "digest mismatch"
+          assert len({r["mode"] for r in rows}) == 2, "missing baseline/candidate mode"
+          print(f"CANDIDATE_RESULT rows={len(rows)} mismatches=0 arch={__import__('platform').machine()}")
+          PY
+          cat results/raw_trials.csv
+          cat results/raw_trials.csv >> "$GITHUB_STEP_SUMMARY"
+      - name: Run output-staging mechanism control
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/cheomdan-src/workers/worker1"
+          sh ./run_output_staging_bench.sh
+          python3 - results/output_staging_host.csv <<'PY'
+          import csv, sys
+          with open(sys.argv[1], newline='') as f:
+              rows = list(csv.DictReader(f))
+          assert len(rows) == 10, f"expected 10 rows, got {len(rows)}"
+          assert all(r["outputs_equal"] == "true" for r in rows)
+          print(f"OUTPUT_STAGING_RESULT rows={len(rows)} mismatches=0 arch={__import__('platform').machine()}")
+          PY
+          cat results/output_staging_host.csv
+      - name: Candidate ASan and UBSan self-test (x86_64)
+        if: matrix.arch == 'x86_64'
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/cheomdan-src/workers/worker1"
+          sh ./run_sanitizers.sh
+
   android-arm64-cross-compile:
     name: Android arm64-v8a NDK cross-compile
     if: github.event_name != 'push' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/worker1/')
@@ -88,7 +158,9 @@ jobs:
           git -C "$RUNNER_TEMP/cheomdan-src" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git -C "$RUNNER_TEMP/cheomdan-src" fetch --depth=1 origin "$GITHUB_REF"
           git -C "$RUNNER_TEMP/cheomdan-src" checkout --detach FETCH_HEAD
-          echo "repository=$GITHUB_REPOSITORY expected_id=1490726044"
+          REPO_ID="$(curl --fail --silent --show-error "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+          test "$REPO_ID" = "1490726044"
+          echo "repository=$GITHUB_REPOSITORY repository_id=$REPO_ID"
           echo "commit=$(git -C "$RUNNER_TEMP/cheomdan-src" rev-parse HEAD)"
       - name: Confirm pinned Android NDK is present
         run: |
@@ -97,3 +169,6 @@ jobs:
           /usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --version
       - name: Build pinned OpenSSL and Android JNI library
         run: bash "$RUNNER_TEMP/cheomdan-src/scripts/build-android-arm64.sh"
+      - name: Cross-compile fixed-stride JNI candidate
+        if: startsWith(github.ref, 'refs/heads/worker1/')
+        run: bash "$RUNNER_TEMP/cheomdan-src/workers/worker1/android/build-android-arm64.sh"

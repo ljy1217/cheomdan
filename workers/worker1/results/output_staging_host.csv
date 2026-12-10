@@ -1,0 +1,11 @@
+mode,batch_records,iterations,output_bytes,native_alloc_calls,stage_bytes,copy_bytes,wall_ns,cpu_ns,outputs_equal
+direct_destination_control,1,50000,32,0,0,1600000,340661,339525,true
+native_malloc_plus_region_copy,1,50000,32,50000,1600000,1600000,628634,628866,true
+direct_destination_control,4,50000,128,0,0,6400000,359478,359474,true
+native_malloc_plus_region_copy,4,50000,128,50000,6400000,6400000,655464,655655,true
+direct_destination_control,16,50000,512,0,0,25600000,595957,596247,true
+native_malloc_plus_region_copy,16,50000,512,50000,25600000,25600000,1309466,1309958,true
+direct_destination_control,64,50000,2048,0,0,102400000,1342004,1342407,true
+native_malloc_plus_region_copy,64,50000,2048,50000,102400000,102400000,3312562,3313288,true
+direct_destination_control,256,50000,8192,0,0,409600000,4015755,4016304,true
+native_malloc_plus_region_copy,256,50000,8192,50000,409600000,409600000,9343190,9344408,true

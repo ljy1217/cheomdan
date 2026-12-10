@@ -1,0 +1,16 @@
++ set -eu
++ dirname -- ./run.sh
++ CDPATH= cd -- .
++ pwd
++ ROOT=/workspace/scratch/642e796acf8a/work/worker1-deliverable/workers/worker1
++ cd /workspace/scratch/642e796acf8a/work/worker1-deliverable/workers/worker1
++ pkg-config --cflags openssl
++ OPENSSL_CFLAGS=
++ pkg-config --libs openssl
++ OPENSSL_LIBS=-lssl -lcrypto 
++ CC=cc
++ cc -O3 -std=c11 -Wall -Wextra -Werror -Isrc src/stride_batch.c src/bench.c -lssl -lcrypto -o worker1-bench
++ ./worker1-bench --self-test
+SELFTEST PASS empty vector, zero batch, equality, null/stride/overflow/output rejection
++ mkdir -p results
++ ./worker1-bench

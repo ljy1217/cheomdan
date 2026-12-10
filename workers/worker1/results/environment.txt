@@ -1,0 +1,19 @@
+Architecture: x86_64 (uname -m)
+Compiler: GCC 14.2.0 (cc)
+Crypto library: OpenSSL 3.5.10
+Host timing: POSIX CLOCK_MONOTONIC and CLOCK_PROCESS_CPUTIME_ID
+Android NDK: not found
+Android SDK / adb: not found
+CMake: not found
+Clang: not found
+QEMU aarch64: not found
+Cross GCC aarch64: not found
+
+Performance run: `sh -x ./run.sh` exit status 0; 270 rows; 270/270 `outputs_equal=true`.
+Sanitizer run: `sh -x ./run_sanitizers.sh` exit status 0; ASan+UBSan self-test passed.
+LeakSanitizer: first run exit status 1 because the runner reported ptrace initialization is unsupported. Leak checking is unverified; see lsan-initialization-attempt.log.
+No ARM64 compilation/execution, Android build, JNI run, mobile device, power, or thermal trial was performed.
+Android JNI/CMake wrapper and ARM64 build script were added after the host run. `bash -n android/build-android-arm64.sh` passed; actual CMake/NDK compilation is unrun because the required toolchain is absent.
+
+Output staging C control: `sh -x ./run_output_staging_bench.sh` exit status 0; 10 rows, all output-equal. Measures synthetic native staging operations only; not a JNI benchmark.
+JNI output path source changed to GetByteArrayElements + mode 0 success / JNI_ABORT failure. JNI CMake target is still uncompiled and unexecuted due missing NDK/CMake/JNI runtime.

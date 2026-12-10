@@ -1,0 +1,9 @@
++ set -eu
++ dirname -- ./run_output_staging_bench.sh
++ CDPATH= cd -- .
++ pwd
++ ROOT=/workspace/scratch/642e796acf8a/work/worker1-deliverable/workers/worker1
++ cd /workspace/scratch/642e796acf8a/work/worker1-deliverable/workers/worker1
++ cc -O3 -std=c11 -Wall -Wextra -Werror src/output_staging_bench.c -o output-staging-bench
++ mkdir -p results
++ ./output-staging-bench
