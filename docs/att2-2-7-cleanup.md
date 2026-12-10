@@ -57,9 +57,16 @@
 
 ## Android 및 완료 판정
 
-이번 실행 환경에 Android SDK, NDK, Gradle, adb가 설치되어 있지 않아 APK를 로컬 생성하거나 설치하지 못했다. 기존 최신 워커1 CI는 APK 패키징은 성공했지만 emulator가 KVM 권한 때문에 앱 설치 전에 멈춘 기록이다. 이번 정리 브랜치 전용으로 native, Android runtime, worker2 CI trigger를 연결했다. 이 브랜치의 Actions가 끝나야 정리 코드의 NDK 빌드와 APK 조립 상태를 말할 수 있다.
+이번 실행 환경에 Android SDK, NDK, Gradle, adb가 설치되어 있지 않아 APK를 로컬 생성하거나 설치하지 못했다. 정리 브랜치 커밋 `8c37b861d91b66dd3d8f22aba7e80d02ab917fb7`에서 GitHub Actions를 완료했다.
 
-에뮬레이터 실행 실패는 시험 실패/미실시로 별도 표기한다. 실제 Android 기기·배터리·온도 결과는 생성되지 않았다. 최종 source ZIP은 Android CI에서 새 APK가 만들어져 그 commit과 일치함을 확인한 뒤에만 만든다. Actions 전에는 APK 포함 패키지 제출을 완료로 표시하지 않는다.
+- Native/Android ABI workflow: 성공. x86_64와 arm64 Linux native 시험, fixed-stride 후보 시험, Android arm64-v8a NDK 교차 빌드가 통과했다.
+- Worker2 stateless Merkle workflow: 성공.
+- Worker1 Android runtime workflow: APK 조립과 APK 보존 단계 성공. x86_64 emulator 시작 단계에서 `/dev/kvm` 권한이 없어 `adb wait-for-device`가 시간 초과되어 workflow는 실패했다. 앱 설치와 실행은 시작하지 못했다.
+- 앱 화면·정확성·저장·계측에 대한 emulator 검증, 실제 Android 기기 검증, 배터리·온도·전력 검증: 미실시.
+
+APK SHA-256: `d1f90fea76d95758adc996a956aec9a4fc7a292a031f509356a0e7f6a776ed21`.
+
+APK와 에뮬레이터 진단은 APK가 만들어진 동일한 commit의 Actions 아티팩트에서 회수했다. 따라서 APK는 정리 브랜치 소스와 일치한다. 에뮬레이터 시험은 실패로 기록하고, 실제 앱 실행/정확성 성공으로 간주하지 않는다.
 
 ## 재현 명령
 
