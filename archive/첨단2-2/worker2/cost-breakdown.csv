@@ -1,0 +1,8 @@
+operation,median_ns,iterations,measurement
+scope_canonical_json,3395,10000,single-threaded Python perf_counter_ns; medians; no warm-up exclusion
+sha256_full_key,531,10000,single-threaded Python perf_counter_ns; medians; no warm-up exclusion
+blake2s_admission_and_3_rows,2213,10000,single-threaded Python perf_counter_ns; medians; no warm-up exclusion
+hmac_sha256_result,1132,10000,single-threaded Python perf_counter_ns; medians; no warm-up exclusion
+rlock_acquire_release,190,10000,single-threaded Python perf_counter_ns; medians; no warm-up exclusion
+fresh_bytes_copies,781,10000,single-threaded Python perf_counter_ns; medians; no warm-up exclusion
+ed25519_verify_including_crypto_call,102269,10000,single-threaded Python perf_counter_ns; medians; no warm-up exclusion

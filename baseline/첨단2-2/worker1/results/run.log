@@ -1,0 +1,17 @@
++ set -eu
++ dirname -- ./run_host.sh
++ CDPATH= cd -- .
++ pwd
++ ROOT=/workspace/scratch/642e796acf8a/work/첨단2-2/worker1
++ cd /workspace/scratch/642e796acf8a/work/첨단2-2/worker1
++ pkg-config --cflags openssl
++ OPENSSL_CFLAGS=
++ pkg-config --libs openssl
++ OPENSSL_LIBS=-lssl -lcrypto 
++ cc -O3 -std=c11 -Wall -Wextra -Werror -fPIC -fvisibility=hidden -Isrc -shared src/batch_core.c -lssl -lcrypto -o libbatchcore.so
++ cc -O3 -std=c11 -Wall -Wextra -Werror -Isrc src/host_bench.c -L. -lbatchcore -Wl,-rpath,$ORIGIN -o host_bench
++ ./host_bench --self-test
+SELFTEST PASS: fixed vector, empty input, batch equivalence, invalid range rejection
++ ./host_bench
++ printf wrote %s/results/raw_trials.csv\n /workspace/scratch/642e796acf8a/work/첨단2-2/worker1
+wrote /workspace/scratch/642e796acf8a/work/첨단2-2/worker1/results/raw_trials.csv

@@ -1,0 +1,12 @@
+Host: x86_64 Linux (kernel 6.18.64)
+Compiler: cc -> GCC 14.2.0 (Debian 14.2.0-19)
+Crypto dependency: OpenSSL 3.5.10 (library version shown by `openssl version`)
+Java runtime: OpenJDK 21.0.13.1; no standalone `javac` executable or JDK JNI headers
+Android tools: Android NDK, Android SDK/adb, CMake, clang unavailable
+
+Run command: sh -x ./run_host.sh
+Exit status: 0
+Compiler diagnostics: none; both C compilation commands completed under -Wall -Wextra -Werror.
+Self-test: PASS (fixed vector, empty input, 1/4/16/64-record equivalence, invalid range rejection)
+Benchmark: PASS; raw_trials.csv contains 240 rows; all outputs_equal values are true.
+Android scaffold compile/run: NOT RUN (toolchain/dependency unavailable).
