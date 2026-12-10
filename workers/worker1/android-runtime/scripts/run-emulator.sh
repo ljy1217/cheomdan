@@ -9,7 +9,14 @@ ANDROID_HOME="${ANDROID_HOME:?ANDROID_HOME is required}"
 RUNNER_TEMP="${RUNNER_TEMP:-/tmp}"
 EVIDENCE_DIR="${2:-$RUNNER_TEMP/att27-evidence}"
 mkdir -p "$EVIDENCE_DIR" || exit 2
-export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+export ANDROID_SDK_HOME="${ANDROID_SDK_HOME:-$HOME}"
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$ANDROID_SDK_HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME" || exit 2
+{
+  echo "ANDROID_SDK_HOME=$ANDROID_SDK_HOME"
+  echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME"
+  echo "AVD_PATH=$ANDROID_AVD_HOME/$AVD_NAME.avd"
+} > "$EVIDENCE_DIR/avd-paths.txt"
 AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
 ADB="$ANDROID_HOME/platform-tools/adb"
 EMULATOR="$ANDROID_HOME/emulator/emulator"
@@ -71,8 +78,19 @@ if [[ ! -s "${1:?APK path is required}" ]]; then
 fi
 
 if ! run_bounded avd-create 90 "$AVDMANAGER" create avd --force \
-    --name "$AVD_NAME" --package "$SYSTEM_IMAGE" --device pixel_2; then
+    --name "$AVD_NAME" --package "$SYSTEM_IMAGE" --device pixel_2 \
+    --path "$ANDROID_AVD_HOME/$AVD_NAME.avd"; then
   echo "avdmanager create timed out or failed" >&2
+  exit 1
+fi
+if [[ ! -s "$ANDROID_AVD_HOME/$AVD_NAME.ini" ||
+      ! -s "$ANDROID_AVD_HOME/$AVD_NAME.avd/config.ini" ]]; then
+  run_bounded avd-list 30 "$AVDMANAGER" list avd
+  {
+    echo "AVD files missing from configured home: $ANDROID_AVD_HOME"
+    ls -la "$ANDROID_AVD_HOME"
+  } > "$EVIDENCE_DIR/avd-files-missing.log" 2>&1
+  echo "AVD manager did not create the expected .ini and config.ini" >&2
   exit 1
 fi
 
