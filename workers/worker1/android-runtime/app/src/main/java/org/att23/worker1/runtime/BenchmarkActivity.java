@@ -36,12 +36,13 @@ import java.util.concurrent.Executors;
 
 /** On-device comparison only. Emulator and physical-device results must be labeled separately. */
 public final class BenchmarkActivity extends Activity {
-    private static final String TAG = "Att24Bench";
+    private static final String TAG = "Att27Bench";
     private static final int[] WIDTHS = {32, 80, 256};
     private static final int[] COUNTS = {1, 8, 64};
     private static final int WARMUPS = 5;
     private static final int TRIALS = 15;
     private static final int REPEATS_PER_TRIAL = 16;
+    private static final int PSS_REPEATS = 64;
     private static final String[] MODES = {"baseline_one_call_per_record", "batch_reused_input", "batch_pack_each_trial"};
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -99,9 +100,9 @@ public final class BenchmarkActivity extends Activity {
                 report = runSuite();
                 lastReport = report;
                 saveReport(report);
-                Log.i(TAG, "ATT24_SUITE=PASS");
+                Log.i(TAG, "ATT27_SUITE=PASS");
             } catch (Throwable error) {
-                report = "ATT24_SUITE=FAIL " + error.getClass().getName() + ": " + error.getMessage() + "\n";
+                report = "ATT27_SUITE=FAIL " + error.getClass().getName() + ": " + error.getMessage() + "\n";
                 Log.e(TAG, report, error);
                 lastReport = report;
             }
@@ -124,11 +125,11 @@ public final class BenchmarkActivity extends Activity {
         String thermalBefore = thermalStatus();
         raw.append("# ").append(environment).append('\n');
         raw.append("# warmups=").append(WARMUPS).append(",trials=").append(TRIALS)
-                .append(",repeats_per_trial=").append(REPEATS_PER_TRIAL).append('\n');
-        raw.append("record_bytes,records,trial,mode,repetitions,jni_calls,wall_ns,cpu_ns,outputs_equal\n");
-        summary.append("record_bytes,records,mode,trials,median_wall_ns_per_batch,min_wall_ns_per_batch,max_wall_ns_per_batch,median_cpu_ns_per_batch,min_cpu_ns_per_batch,max_cpu_ns_per_batch\n");
+                .append(",repeats_per_trial=").append(REPEATS_PER_TRIAL)
+                .append(",pss_repeats=").append(PSS_REPEATS).append('\n');
+        raw.append("record_bytes,records,trial,mode,repetitions,jni_calls,wall_ns,cpu_ns,pss_start_kib,pss_peak_kib,pss_peak_delta_kib,outputs_equal\n");
+        summary.append("record_bytes,records,mode,trials,median_wall_ns_per_batch,min_wall_ns_per_batch,max_wall_ns_per_batch,median_cpu_ns_per_batch,min_cpu_ns_per_batch,max_cpu_ns_per_batch,max_sampled_pss_delta_kib\n");
 
-        runGuardTests();
         for (int width : WIDTHS) {
             for (int count : COUNTS) {
                 byte[][] records = makeRecords(count, width);
@@ -156,40 +157,47 @@ public final class BenchmarkActivity extends Activity {
                         boolean equal = Arrays.equals(expected, got);
                         require(equal, "timed output mismatch: " + mode + " trial=" + trial);
                         long calls = mode.equals(MODES[0]) ? (long) count * REPEATS_PER_TRIAL : REPEATS_PER_TRIAL;
+                        MemorySample memory = measurePeakPss(mode, records, direct, count, width,
+                                PSS_REPEATS, expected);
                         Sample sample = new Sample((wallEnd - wallStart) / REPEATS_PER_TRIAL,
-                                (cpuEnd - cpuStart) / REPEATS_PER_TRIAL);
+                                (cpuEnd - cpuStart) / REPEATS_PER_TRIAL,
+                                memory.startPssKiB, memory.peakPssKiB, memory.deltaPssKiB);
                         samples.get(mode).add(sample);
                         raw.append(width).append(',').append(count).append(',').append(trial).append(',')
                                 .append(mode).append(',').append(REPEATS_PER_TRIAL).append(',').append(calls).append(',')
-                                .append(sample.wallNs).append(',').append(sample.cpuNs).append(',').append(equal).append('\n');
+                                .append(sample.wallNs).append(',').append(sample.cpuNs).append(',')
+                                .append(sample.startPssKiB).append(',').append(sample.peakPssKiB).append(',')
+                                .append(sample.deltaPssKiB).append(',').append(equal).append('\n');
                     }
                 }
                 for (String mode : MODES) {
                     List<Sample> list = samples.get(mode);
                     summary.append(width).append(',').append(count).append(',').append(mode).append(',').append(list.size()).append(',')
                             .append(median(list, true)).append(',').append(min(list, true)).append(',').append(max(list, true)).append(',')
-                            .append(median(list, false)).append(',').append(min(list, false)).append(',').append(max(list, false)).append('\n');
+                            .append(median(list, false)).append(',').append(min(list, false)).append(',').append(max(list, false)).append(',')
+                            .append(maxPssDelta(list)).append('\n');
                 }
             }
         }
 
+        runGuardTests();
         BatterySnapshot batteryAfter = batterySnapshot();
         String thermalAfter = thermalStatus();
         raw.append("# battery_start_level=").append(batteryBefore.level).append(";battery_end_level=").append(batteryAfter.level)
                 .append(";battery_start_temp_c=").append(batteryBefore.temperatureC).append(";battery_end_temp_c=").append(batteryAfter.temperatureC)
                 .append(";thermal_start=").append(thermalBefore).append(";thermal_end=").append(thermalAfter).append('\n');
 
-        String all = "첨단2-4 Android 시험\n" + environment + "\n"
+        String all = "첨단2-7 Android 시험\n" + environment + "\n"
                 + "무결성: 단건 baseline과 묶음 후보 출력이 모든 조합에서 동일\n"
                 + "시험 조합: 3 record 길이 × 3 batch 수 × 15회 × 3 방식\n"
                 + "속도 비교는 기기/에뮬레이터 내부 결과이며 배터리 절감 추정으로 변환하지 않음\n"
                 + "결과 파일: " + resultFile().getAbsolutePath() + "\n\n요약 CSV:\n" + summary
                 + "\n원시 CSV: " + resultFile().getName() + "\n";
         Log.i(TAG, raw.toString());
-        Log.i(TAG, "ATT24_SUMMARY_BEGIN\n" + summary + "ATT24_SUMMARY_END");
+        Log.i(TAG, "ATT27_SUMMARY_BEGIN\n" + summary + "ATT27_SUMMARY_END");
         // Save both CSVs after tests to preserve the raw, unrounded nanosecond samples.
-        saveText(new File(resultFile().getParentFile(), "att24-raw.csv"), raw.toString());
-        saveText(new File(resultFile().getParentFile(), "att24-summary.csv"), summary.toString());
+        saveText(new File(resultFile().getParentFile(), "att27-raw.csv"), raw.toString());
+        saveText(new File(resultFile().getParentFile(), "att27-summary.csv"), summary.toString());
         return all;
     }
 
@@ -201,8 +209,38 @@ public final class BenchmarkActivity extends Activity {
         expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(32), -1, 32), "negative count");
         expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(32), 1, 0), "zero width");
         expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(31), 1, 32), "short capacity");
-        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), Integer.MAX_VALUE / 32 + 1, 32), "output overflow");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0),
+                2, Integer.MAX_VALUE), "input multiplication overflow/cap");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0),
+                Integer.MAX_VALUE / 32 + 1, 32), "output overflow");
         expectIllegal(() -> NativeBatch.digestOne(null), "null baseline input");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(
+                ByteBuffer.allocateDirect(0), 1, NativeBatch.MAX_BATCH_INPUT_BYTES + 1),
+                "input above cap");
+
+        byte[] boundaryInput = new byte[NativeBatch.MAX_BATCH_INPUT_BYTES];
+        Arrays.fill(boundaryInput, (byte) 0x5a);
+        ByteBuffer boundary = ByteBuffer.allocateDirect(NativeBatch.MAX_BATCH_INPUT_BYTES);
+        boundary.put(boundaryInput).flip();
+        byte[] boundaryBaseline = NativeBatch.digestOne(boundaryInput);
+        byte[] boundaryBatch = NativeBatch.digestFixedBatch(
+                boundary, 1, NativeBatch.MAX_BATCH_INPUT_BYTES);
+        require(Arrays.equals(boundaryBaseline, boundaryBatch), "input cap boundary output mismatch");
+        Log.i(TAG, "ATT27_CAP_TESTS=PASS input_max_bytes=" + NativeBatch.MAX_BATCH_INPUT_BYTES);
+    }
+
+    private MemorySample measurePeakPss(String mode, byte[][] records, ByteBuffer direct,
+                                        int count, int width, int repeats, byte[] expected) {
+        PeakPssSampler sampler = new PeakPssSampler();
+        try {
+            for (int i = 0; i < repeats; i++) {
+                byte[] got = executeMode(mode, records, direct, count, width, 1);
+                require(Arrays.equals(expected, got), "memory-pass output mismatch: " + mode);
+            }
+        } finally {
+            sampler.stop();
+        }
+        return new MemorySample(sampler.startPssKiB, sampler.peakPssKiB);
     }
 
     private byte[] executeMode(String mode, byte[][] records, ByteBuffer direct, int count, int width, int repeats) {
@@ -263,12 +301,12 @@ public final class BenchmarkActivity extends Activity {
     }
 
     private File resultFile() {
-        return new File(getFilesDir(), "att24-result.txt");
+        return new File(getFilesDir(), "att27-result.txt");
     }
 
     private void copyResults() {
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("첨단2-4 결과", lastReport));
+        clipboard.setPrimaryClip(ClipData.newPlainText("첨단2-7 결과", lastReport));
         output.append("\n결과 요약을 클립보드에 복사했습니다.\n");
     }
 
@@ -297,6 +335,12 @@ public final class BenchmarkActivity extends Activity {
         String[] order = MODES.clone();
         int shift = index % order.length;
         return new String[] {order[shift], order[(shift + 1) % order.length], order[(shift + 2) % order.length]};
+    }
+
+    private static long maxPssDelta(List<Sample> samples) {
+        long value = Long.MIN_VALUE;
+        for (Sample s : samples) value = Math.max(value, s.deltaPssKiB);
+        return value;
     }
 
     private static long median(List<Sample> samples, boolean wall) {
@@ -346,7 +390,68 @@ public final class BenchmarkActivity extends Activity {
     private static final class Sample {
         final long wallNs;
         final long cpuNs;
-        Sample(long wallNs, long cpuNs) { this.wallNs = wallNs; this.cpuNs = cpuNs; }
+        final long startPssKiB;
+        final long peakPssKiB;
+        final long deltaPssKiB;
+        Sample(long wallNs, long cpuNs, long startPssKiB, long peakPssKiB, long deltaPssKiB) {
+            this.wallNs = wallNs;
+            this.cpuNs = cpuNs;
+            this.startPssKiB = startPssKiB;
+            this.peakPssKiB = peakPssKiB;
+            this.deltaPssKiB = deltaPssKiB;
+        }
+    }
+
+    private static final class MemorySample {
+        final long startPssKiB;
+        final long peakPssKiB;
+        final long deltaPssKiB;
+        MemorySample(long startPssKiB, long peakPssKiB) {
+            this.startPssKiB = startPssKiB;
+            this.peakPssKiB = peakPssKiB;
+            this.deltaPssKiB = Math.max(0, peakPssKiB - startPssKiB);
+        }
+    }
+
+    /** Samples process PSS outside the timed section; this is sampled peak, not allocation volume. */
+    private static final class PeakPssSampler {
+        final long startPssKiB;
+        volatile long peakPssKiB;
+        private volatile boolean running = true;
+        private final Thread thread;
+
+        PeakPssSampler() {
+            Debug.MemoryInfo initial = new Debug.MemoryInfo();
+            Debug.getMemoryInfo(initial);
+            startPssKiB = initial.getTotalPss();
+            peakPssKiB = startPssKiB;
+            thread = new Thread(() -> {
+                Debug.MemoryInfo sample = new Debug.MemoryInfo();
+                while (running) {
+                    Debug.getMemoryInfo(sample);
+                    long pss = sample.getTotalPss();
+                    if (pss > peakPssKiB) peakPssKiB = pss;
+                    try {
+                        Thread.sleep(2);
+                    } catch (InterruptedException stop) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }, "att27-pss-sampler");
+            thread.setDaemon(true);
+            thread.start();
+        }
+
+        void stop() {
+            running = false;
+            thread.interrupt();
+            try {
+                thread.join(1000);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     private static final class BatterySnapshot {

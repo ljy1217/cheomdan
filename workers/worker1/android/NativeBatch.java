@@ -8,6 +8,9 @@ public final class NativeBatch {
         System.loadLibrary("att23_stride_jni");
     }
 
+    /** Maximum input bytes accepted by one fixed-width batch call. */
+    public static final int MAX_BATCH_INPUT_BYTES = 16 * 1024 * 1024;
+
     private NativeBatch() {}
 
     /** Baseline JNI shape: invoke once for each heap byte array. */

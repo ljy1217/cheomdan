@@ -15,3 +15,10 @@
 | `actions/upload-artifact` | v4 resolved `ea165f8d65b6e75b540449e92b4886f43607fa02` | MIT | CI artifact upload |
 
 Action licenses were checked from each upstream `LICENSE` file. Resolved commit IDs came from the GitHub Actions job log and are pinned in the workflow. Android SDK package licenses are accepted by `sdkmanager --licenses` during CI. No third-party runtime library is added to the app.
+
+## Repository provenance and transitive dependency notes
+
+| Item | Source / fixed coordinate | License / verification |
+|---|---|---|
+| Maven Central mirror | `https://maven-central.storage-download.googleapis.com/maven2/`; Google Cloud Buildpacks documents the URL as a Gradle repository example: https://cloud.google.com/docs/buildpacks/java#configure_maven | Read-only repository resolution, original Maven Central fallback; upstream artifacts retain their licenses |
+| jsr305 transitive build artifact | `com.google.code.findbugs:jsr305:3.0.2`; prior Gradle error named this exact POM. Maven Central metadata: https://central.sonatype.com/artifact/com.google.code.findbugs/jsr305/3.0.2 | Apache-2.0 per POM metadata; CI records cached POM/JAR SHA-256 when resolved |

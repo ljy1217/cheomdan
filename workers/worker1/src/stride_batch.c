@@ -18,7 +18,8 @@ int att23_digest_fixed_batch(const uint8_t *input, size_t record_count,
     if (record_count == 0) return 1;
     if (!input || !outputs || record_bytes == 0 ||
         record_count > SIZE_MAX / record_bytes ||
-        record_count > SIZE_MAX / ATT23_DIGEST_BYTES) return 0;
+        record_count > SIZE_MAX / ATT23_DIGEST_BYTES ||
+        record_count > ATT23_MAX_BATCH_INPUT_BYTES / record_bytes) return 0;
 
     EVP_MD_CTX *ctx = EVP_MD_CTX_new();
     if (!ctx) return 0;

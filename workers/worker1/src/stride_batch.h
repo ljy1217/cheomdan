@@ -4,6 +4,7 @@
 #include "batch_core.h"
 
 #define ATT23_DIGEST_BYTES ATT2_SHA256_BYTES
+#define ATT23_MAX_BATCH_INPUT_BYTES (16u * 1024u * 1024u)
 
 /* Candidate: fixed-width packed records; one API call and context per batch. */
 int att23_digest_fixed_batch(const uint8_t *input, size_t record_count,

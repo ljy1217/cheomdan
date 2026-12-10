@@ -1,6 +1,9 @@
 pluginManagement {
     repositories {
         google()
+        // Google Cloud's hosted Maven Central mirror, documented for Gradle:
+        // https://cloud.google.com/docs/buildpacks/java#configure_maven
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -10,9 +13,11 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Keep the exact upstream Maven coordinates; mirror first, Central as fallback.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         mavenCentral()
     }
 }
 
-rootProject.name = "att24-android-runtime"
+rootProject.name = "att27-android-runtime"
 include(":app")

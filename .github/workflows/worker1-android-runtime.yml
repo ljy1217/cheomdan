@@ -2,9 +2,12 @@ name: Worker 1 Android runtime reliability check
 
 on:
   push:
-    branches: ["worker1/android-real-runtime-2-6"]
+    branches: ["worker1/android-runtime-safety-2-7"]
     paths:
       - "workers/worker1/android-runtime/**"
+      - "workers/worker1/android/**"
+      - "workers/worker1/src/stride_batch.c"
+      - "workers/worker1/src/stride_batch.h"
       - ".github/workflows/worker1-android-runtime.yml"
 
 permissions:
@@ -49,16 +52,27 @@ jobs:
           set -euo pipefail
           gradle --no-daemon --stacktrace -p workers/worker1/android-runtime :app:assembleDebug
           test -s workers/worker1/android-runtime/app/build/outputs/apk/debug/app-debug.apk
-          sha256sum workers/worker1/android-runtime/app/build/outputs/apk/debug/app-debug.apk
+          APK="workers/worker1/android-runtime/app/build/outputs/apk/debug/app-debug.apk"
+          STAGE="$RUNNER_TEMP/att27-apk"
+          mkdir -p "$STAGE"
+          cp "$APK" "$STAGE/app-debug.apk"
+          (cd "$STAGE" && sha256sum app-debug.apk > SHA256SUMS && sha256sum -c SHA256SUMS)
+          APK_SHA="$(awk '{print $1}' "$STAGE/SHA256SUMS")"
+          APK_SIZE="$(stat -c '%s' "$STAGE/app-debug.apk")"
+          {
+            echo "APK SHA-256: $APK_SHA"
+            echo "APK bytes: $APK_SIZE"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "APK_SHA256=$APK_SHA" >> "$GITHUB_ENV"
 
       # APK retention is a gate: emulator execution cannot start until this upload succeeds.
       - name: Preserve APK before emulator attempt
         id: preserve_apk
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: att26-android-debug-apk
+          name: att27-android-debug-apk
           if-no-files-found: error
-          path: workers/worker1/android-runtime/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ runner.temp }}/att27-apk/**
 
       - name: Verify APK artifact retention
         env:
@@ -66,7 +80,8 @@ jobs:
           APK_ARTIFACT_URL: ${{ steps.preserve_apk.outputs.artifact-url }}
         run: |
           set -euo pipefail
-          test -s workers/worker1/android-runtime/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$RUNNER_TEMP/att27-apk/app-debug.apk"
+          (cd "$RUNNER_TEMP/att27-apk" && sha256sum -c SHA256SUMS)
           test -n "$APK_ARTIFACT_ID"
           {
             echo "APK artifact id: $APK_ARTIFACT_ID"
@@ -77,34 +92,51 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/att26-evidence"
-          if [[ ! -f "$RUNNER_TEMP/att26-evidence/exit-status.txt" ]]; then
-            printf 'NOT_STARTED\n' > "$RUNNER_TEMP/att26-evidence/exit-status.txt"
+          mkdir -p "$RUNNER_TEMP/att27-evidence"
+          if [[ ! -f "$RUNNER_TEMP/att27-evidence/exit-status.txt" ]]; then
+            printf 'NOT_STARTED\n' > "$RUNNER_TEMP/att27-evidence/exit-status.txt"
           fi
 
-      - name: Run Android x86_64 emulator suite once (2-6 only)
+      - name: Record Maven mirror coordinate checksums
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          COORD="$GRADLE_USER_HOME/caches/modules-2/files-2.1/com.google.code.findbugs/jsr305/3.0.2"
+          test -d "$COORD"
+          mapfile -d '' FILES < <(find "$COORD" -type f -print0 | sort -z)
+          test "${#FILES[@]}" -gt 0
+          {
+            echo "Repository mirror: https://maven-central.storage-download.googleapis.com/maven2/"
+            echo "Coordinate: com.google.code.findbugs:jsr305:3.0.2"
+            printf '%s\n' "${FILES[@]}"
+          } > "$RUNNER_TEMP/att27-evidence/maven-resolution.txt"
+          sha256sum "${FILES[@]}" | tee "$RUNNER_TEMP/att27-evidence/maven-resolution-SHA256SUMS.txt"
+          cat "$RUNNER_TEMP/att27-evidence/maven-resolution.txt" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/att27-evidence/maven-resolution-SHA256SUMS.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run Android x86_64 emulator suite once (2-7 only)
         timeout-minutes: 20
         env:
-          EVIDENCE_DIR: ${{ runner.temp }}/att26-evidence
+          EVIDENCE_DIR: ${{ runner.temp }}/att27-evidence
         run: |
           set -uo pipefail
           mkdir -p "$EVIDENCE_DIR"
           printf 'RUNNING; timeout or cancellation leaves this status\n' > "$EVIDENCE_DIR/exit-status.txt"
           set +e
           bash workers/worker1/android-runtime/scripts/run-emulator.sh \
-            workers/worker1/android-runtime/app/build/outputs/apk/debug/app-debug.apk \
+            "$RUNNER_TEMP/att27-apk/app-debug.apk" \
             "$EVIDENCE_DIR" > "$EVIDENCE_DIR/runner.log" 2>&1
           rc=$?
           printf '%s\n' "$rc" > "$EVIDENCE_DIR/exit-status.txt"
           cat "$EVIDENCE_DIR/runner.log"
           exit "$rc"
 
-      - name: Preserve APK and emulator diagnostics (2-6)
+      - name: Preserve APK and emulator diagnostics (2-7)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: att26-android-emulator-evidence
+          name: att27-android-emulator-evidence
           if-no-files-found: warn
           path: |
-            workers/worker1/android-runtime/app/build/outputs/apk/debug/app-debug.apk
-            ${{ runner.temp }}/att26-evidence/**
+            ${{ runner.temp }}/att27-apk/**
+            ${{ runner.temp }}/att27-evidence/**

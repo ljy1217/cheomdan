@@ -55,7 +55,8 @@ Java_org_att23_worker1_NativeBatch_digestFixedBatch(JNIEnv *env, jclass clazz,
     /* NewByteArray and SetByteArrayRegion use signed jsize lengths. */
     if (record_count > INT_MAX / (jint)ATT23_DIGEST_BYTES ||
         (size_t)record_count > SIZE_MAX / (size_t)record_bytes ||
-        (size_t)record_count > SIZE_MAX / ATT23_DIGEST_BYTES) {
+        (size_t)record_count > SIZE_MAX / ATT23_DIGEST_BYTES ||
+        (size_t)record_count > ATT23_MAX_BATCH_INPUT_BYTES / (size_t)record_bytes) {
         throw_exception(env, "java/lang/IllegalArgumentException", "batch is too large");
         return NULL;
     }

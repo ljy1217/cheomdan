@@ -3,11 +3,11 @@ set -uo pipefail
 
 PACKAGE="org.att23.worker1.runtime"
 ACTIVITY="$PACKAGE/.BenchmarkActivity"
-AVD_NAME="att25_x86_64"
+AVD_NAME="att27_x86_64"
 SYSTEM_IMAGE="system-images;android-35;google_apis;x86_64"
 ANDROID_HOME="${ANDROID_HOME:?ANDROID_HOME is required}"
 RUNNER_TEMP="${RUNNER_TEMP:-/tmp}"
-EVIDENCE_DIR="${2:-$RUNNER_TEMP/att25-evidence}"
+EVIDENCE_DIR="${2:-$RUNNER_TEMP/att27-evidence}"
 mkdir -p "$EVIDENCE_DIR" || exit 2
 export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
@@ -36,8 +36,8 @@ collect_diagnostics() {
     record_status adb-devices 127
     record_status adb-logcat 127
   fi
-  if [[ -f "$RUNNER_TEMP/att25-emulator.log" ]]; then
-    cp "$RUNNER_TEMP/att25-emulator.log" "$EVIDENCE_DIR/emulator.log"
+  if [[ -f "$RUNNER_TEMP/att27-emulator.log" ]]; then
+    cp "$RUNNER_TEMP/att27-emulator.log" "$EVIDENCE_DIR/emulator.log"
   fi
 }
 finish() {
@@ -77,7 +77,7 @@ if ! run_bounded avd-create 90 "$AVDMANAGER" create avd --force \
 fi
 
 "$EMULATOR" -avd "$AVD_NAME" -no-window -no-audio -no-boot-anim \
-  -no-snapshot-save -gpu swiftshader_indirect >"$RUNNER_TEMP/att25-emulator.log" 2>&1 &
+  -no-snapshot-save -gpu swiftshader_indirect >"$RUNNER_TEMP/att27-emulator.log" 2>&1 &
 EMU_PID=$!
 printf '%s\n' "$EMU_PID" >"$EVIDENCE_DIR/emulator.pid"
 
@@ -129,8 +129,8 @@ timeout --signal=TERM --kill-after=5s 300s bash -c '
     rc=$?
     printf "logcat_poll_rc=%s\n" "$rc" >>"$output"
     if [[ "$rc" -ne 0 ]]; then exit "$rc"; fi
-    if grep -Fq "ATT24_SUITE=PASS" "$output"; then exit 0; fi
-    if grep -Fq "ATT24_SUITE=FAIL" "$output"; then exit 1; fi
+    if grep -Fq "ATT27_SUITE=PASS" "$output"; then exit 0; fi
+    if grep -Fq "ATT27_SUITE=FAIL" "$output"; then exit 1; fi
     sleep 2
   done
 ' _ "$ADB" "$EVIDENCE_DIR/suite-logcat.log"
@@ -141,25 +141,25 @@ if [[ "$suite_rc" -ne 0 ]]; then
   exit 1
 fi
 
-if ! run_bounded result-raw-csv 30 "$ADB" exec-out run-as "$PACKAGE" cat files/att24-raw.csv; then
+if ! run_bounded result-raw-csv 30 "$ADB" exec-out run-as "$PACKAGE" cat files/att27-raw.csv; then
   echo "Could not export raw CSV" >&2
   exit 1
 fi
-if ! run_bounded result-summary-csv 30 "$ADB" exec-out run-as "$PACKAGE" cat files/att24-summary.csv; then
+if ! run_bounded result-summary-csv 30 "$ADB" exec-out run-as "$PACKAGE" cat files/att27-summary.csv; then
   echo "Could not export summary CSV" >&2
   exit 1
 fi
-if ! cp "$EVIDENCE_DIR/result-raw-csv.stdout.log" "$EVIDENCE_DIR/att24-raw.csv"; then
+if ! cp "$EVIDENCE_DIR/result-raw-csv.stdout.log" "$EVIDENCE_DIR/att27-raw.csv"; then
   echo "Could not stage raw CSV" >&2
   exit 1
 fi
-if ! cp "$EVIDENCE_DIR/result-summary-csv.stdout.log" "$EVIDENCE_DIR/att24-summary.csv"; then
+if ! cp "$EVIDENCE_DIR/result-summary-csv.stdout.log" "$EVIDENCE_DIR/att27-summary.csv"; then
   echo "Could not stage summary CSV" >&2
   exit 1
 fi
-if ! sha256sum "$1" "$EVIDENCE_DIR/att24-raw.csv" "$EVIDENCE_DIR/att24-summary.csv" \
+if ! sha256sum "$1" "$EVIDENCE_DIR/att27-raw.csv" "$EVIDENCE_DIR/att27-summary.csv" \
     >"$EVIDENCE_DIR/SHA256SUMS"; then
   echo "Could not hash APK and result CSVs" >&2
   exit 1
 fi
-echo "ATT25_EMULATOR_SUITE_PASS"
+echo "ATT27_EMULATOR_SUITE_PASS"
