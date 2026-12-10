@@ -69,8 +69,13 @@ final class BenchmarkOperations {
         expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), 2, Integer.MAX_VALUE), "input multiplication overflow/cap");
         expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), Integer.MAX_VALUE / 32 + 1, 32), "output overflow");
         expectIllegal(() -> NativeBatch.digestOne(null), "null baseline input");
+        expectIllegal(() -> NativeBatch.digestOne(new byte[NativeBatch.MAX_RECORD_INPUT_BYTES + 1]),
+                "single input above cap");
         expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), 1,
                 NativeBatch.MAX_BATCH_INPUT_BYTES + 1), "input above cap");
+        int tooManyOutputs = NativeBatch.MAX_BATCH_OUTPUT_BYTES / 32 + 1;
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(tooManyOutputs),
+                tooManyOutputs, 1), "output above cap before allocation");
 
         byte[] boundaryInput = new byte[NativeBatch.MAX_BATCH_INPUT_BYTES];
         Arrays.fill(boundaryInput, (byte) 0x5a);
@@ -79,7 +84,8 @@ final class BenchmarkOperations {
         byte[] boundaryBaseline = NativeBatch.digestOne(boundaryInput);
         byte[] boundaryBatch = NativeBatch.digestFixedBatch(boundary, 1, NativeBatch.MAX_BATCH_INPUT_BYTES);
         require(Arrays.equals(boundaryBaseline, boundaryBatch), "input cap boundary output mismatch");
-        Log.i(TAG, "ATT27_CAP_TESTS=PASS input_max_bytes=" + NativeBatch.MAX_BATCH_INPUT_BYTES);
+        Log.i(TAG, "ATT29_CAP_TESTS=PASS input_max_bytes=" + NativeBatch.MAX_BATCH_INPUT_BYTES
+                + " output_max_bytes=" + NativeBatch.MAX_BATCH_OUTPUT_BYTES);
     }
 
     static void expectIllegal(Runnable operation, String label) {

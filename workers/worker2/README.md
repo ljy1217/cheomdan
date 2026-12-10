@@ -7,6 +7,18 @@
 - `merkle_frontier.py`: 기존 import 경로를 유지하는 호환 façade. benchmark와 과거 스크립트의 호출 계약을 보존한다.
 - `test_merkle_frontier.py`: 정상·오류·입력 상한·폐기 후보 검증.
 - `benchmark.py`, `benchmark-2-6.py`, `benchmark-2-7.py`: 실험별 고정 조건과 재현 측정. 과거 데이터와 조건이 달라 하나로 덮어쓰지 않는다.
+- `benchmark-2-9.py`: 기존 uncapped reference와 현재 제한 verifier를 같은 proof에서 비교하고 `results-2-9.csv`에 별도 저장한다.
+
+### 자원 상한의 계산
+
+- tree size ≤ 65,536 이므로 proof 높이 ≤ 16이다.
+- proof item 수 ≤ 4,096, leaf당 ≤ 1 MiB, 호출당 leaf 합계 ≤ 16 MiB다.
+- individual path proof payload는 leaf와 최대 16개의 32-byte sibling을 합쳐 최대 1 MiB + 512 bytes다.
+- batch path proof payload는 16 MiB leaf 합계 + 4,096 × 16 × 32 sibling bytes 이내다.
+- frontier payload는 16 MiB leaf 합계 + 65,536 × 32 digest bytes 이내다.
+- 각 검증기의 해시 호출은 leaf당 한 번과 각 레벨의 parent 계산으로 제한되며, 보수적 호출 상한은 4,096 × (16 + 1) = 69,632회다.
+
+proof 바이트 수는 API가 받는 이미 생성된 Python 객체의 논리 payload 기준이며, Python tuple/bytes 객체 오버헤드는 포함하지 않는다. 이 모듈은 raw proof decoder가 아니므로 호출자가 proof 객체를 만들기 전에 메모리 할당을 제한하지는 못한다. 검증기는 기존 개수·길이·형식 검사를 해시 전에 실행한다.
 
 이 디렉터리는 실험 코드다. 서비스/운영 verifier로 승인된 코드가 아니다. `verify_frontier_compact`와 streaming 실험은 보고서의 판정 상태를 따른다.
 

@@ -29,6 +29,18 @@ static int self_test(void) {
     if (!att23_digest_fixed_batch(NULL, 0, 32, NULL, NULL)) {
         fprintf(stderr, "FAIL: empty batch should succeed\n"); return 0;
     }
+    size_t in_bytes = 0, out_bytes = 0;
+    if (!att23_batch_sizes_valid(1, ATT23_MAX_BATCH_INPUT_BYTES, &in_bytes, &out_bytes) ||
+        in_bytes != ATT23_MAX_BATCH_INPUT_BYTES || out_bytes != ATT23_DIGEST_BYTES ||
+        !att23_batch_sizes_valid(ATT23_MAX_BATCH_OUTPUT_BYTES / ATT23_DIGEST_BYTES,
+                                 1, &in_bytes, &out_bytes) ||
+        out_bytes != ATT23_MAX_BATCH_OUTPUT_BYTES ||
+        att23_batch_sizes_valid(ATT23_MAX_BATCH_OUTPUT_BYTES / ATT23_DIGEST_BYTES + 1,
+                                1, NULL, NULL) ||
+        att23_batch_sizes_valid(1, ATT23_MAX_BATCH_INPUT_BYTES + 1, NULL, NULL) ||
+        att23_batch_sizes_valid(SIZE_MAX, 2, NULL, NULL)) {
+        fprintf(stderr, "FAIL: batch input/output byte preflight boundaries\n"); return 0;
+    }
     uint8_t input[2 * 32], outputs[2 * 32], ref[2 * 32];
     for (size_t i = 0; i < sizeof(input); ++i) input[i] = (uint8_t)(i * 7u + 3u);
     for (size_t i = 0; i < 2; ++i)

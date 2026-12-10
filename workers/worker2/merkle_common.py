@@ -7,10 +7,19 @@ from dataclasses import dataclass
 # 2,048 selected leaves, and 45-byte input leaves. Limits leave substantial
 # headroom while bounding attacker-controlled validation and hashing work.
 MAX_TREE_SIZE = 1 << 16              # height <= 16 (16x measured tree size)
+MAX_TREE_HEIGHT = MAX_TREE_SIZE.bit_length() - 1
 MAX_BATCH_ITEMS = 1 << 12            # 4,096 proofs/selected leaves
 MAX_FRONTIER_NODES = MAX_BATCH_ITEMS * 16
 MAX_LEAF_BYTES = 1 << 20             # 1 MiB per leaf
 MAX_TOTAL_LEAF_BYTES = 16 << 20      # 16 MiB per verification call
+# Logical serialized proof payload bounds implied by the existing structural
+# limits. They exclude Python object/container overhead, which is not wire data.
+MAX_INDIVIDUAL_PROOF_BYTES = MAX_LEAF_BYTES + MAX_TREE_HEIGHT * 32
+MAX_TOTAL_PATH_PROOF_BYTES = MAX_TOTAL_LEAF_BYTES + MAX_BATCH_ITEMS * MAX_TREE_HEIGHT * 32
+MAX_FRONTIER_PROOF_BYTES = MAX_TOTAL_LEAF_BYTES + MAX_FRONTIER_NODES * 32
+# At most one leaf hash per selected item and one parent hash per selected item
+# per level. This conservative bound applies to every supported verifier.
+MAX_HASH_CALLS = MAX_BATCH_ITEMS * (MAX_TREE_HEIGHT + 1)
 
 
 @dataclass

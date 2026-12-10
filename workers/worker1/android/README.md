@@ -5,7 +5,7 @@ This directory adds JNI entry points for the same per-record and fixed-stride SH
 - `NativeBatch.digestOne(byte[])`: intended one JNI entry per record.
 - `NativeBatch.digestFixedBatch(ByteBuffer, count, recordBytes)`: one JNI entry for a direct, packed buffer of equal-width records. The native function reads from the direct buffer's base address. Pass a direct buffer whose first byte is the first record; use a direct `slice()` when consuming a source buffer's current position/remaining range.
 - Both return a Java `byte[]` containing concatenated 32-byte digests in record order. The caller splits it into records.
-- Invalid count, stride, buffer type/capacity, and output size are rejected. A VM failure acquiring array elements is returned with its pending exception; digest/backend failures surface as `IllegalStateException`.
+- A single `byte[]` record is capped at 16 MiB before `GetByteArrayElements`. A fixed batch is capped at 16 MiB input and 16 MiB output, with multiplication and JNI signed-size checks before creating its output array. Invalid count, stride, buffer type/capacity, and either byte cap are rejected. A VM failure acquiring array elements is returned with its pending exception; digest/backend failures surface as `IllegalStateException`.
 
 For batch output, native code writes through GetByteArrayElements on the newly created result. Success releases with mode 0 (commit), and a digest failure releases with JNI_ABORT before returning no array. This removes the wrapper's explicit native output malloc and SetByteArrayRegion copy. JNI may return direct Java array storage or a temporary VM copy, so the total allocation/copy reduction depends on ART and has not been measured here. See ../REPORT.md for the source review and isolated host C staging control.
 
@@ -27,3 +27,7 @@ Required runner tools are Bash, curl, tar, sha256sum, make, Perl, CMake 3.22+, a
 An NDK cross-build and AArch64 ELF check confirm that the native library compiles and links for the Android arm64-v8a ABI. They do **not** execute JNI, compile the Java class as part of an Android app, validate APK packaging, or establish runtime compatibility/performance on a phone. Phone runtime requires an Android app/test APK that loads this library, packages its matching arm64-v8a `.so`, calls both methods, compares all digest bytes, and handles invalid-input cases on a physical device or emulator. Battery and thermal testing is a separate step and is not included here.
 
 The current host does not have CMake, Android NDK/SDK, adb, or a Java/JNI toolchain. Therefore the new wrapper and NDK build remain uncompiled and unrun in this work session. There is no claim that the cross-build or device runtime has passed.
+
+## 첨단2-9 limits
+
+The input byte cap remains the existing 16 MiB value. 첨단2-9 adds the missing per-record JNI cap and a 16 MiB output-array cap for fixed-stride batches. This prevents small records from requesting a much larger output array than the input size. The host self-test covers inclusive input/output sizing and rejects the first output byte above the cap. Android runtime guard tests also cover one byte above the single-record and batch-output caps; those guards require an APK run and are not considered passed until executed on Android.

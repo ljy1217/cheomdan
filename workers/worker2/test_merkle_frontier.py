@@ -4,6 +4,8 @@ from merkle_frontier import (Metrics, InclusionProof, build_tree, individual_pro
     make_frontier, verify_individual, verify_shared_paths, verify_frontier,
     verify_frontier_compact, FrontierProof, leaf_hash, node_hash, MAX_TREE_SIZE,
     MAX_BATCH_ITEMS, MAX_FRONTIER_NODES, MAX_LEAF_BYTES, MAX_TOTAL_LEAF_BYTES)
+from merkle_frontier import (MAX_TREE_HEIGHT, MAX_INDIVIDUAL_PROOF_BYTES,
+    MAX_TOTAL_PATH_PROOF_BYTES, MAX_FRONTIER_PROOF_BYTES, MAX_HASH_CALLS)
 from experiments.rejected_hash_streaming import verify_frontier_streaming
 
 class MerkleTests(unittest.TestCase):
@@ -108,6 +110,7 @@ class MerkleTests(unittest.TestCase):
     self.assertEqual(d.hash_calls,c.hash_calls)
     self.assertEqual(d.hash_input_bytes,c.hash_input_bytes)
     self.assertEqual(d.hash_payload_allocations,c.hash_payload_allocations)
+    self.assertLessEqual(max(a.hash_calls,b.hash_calls,c.hash_calls,d.hash_calls),MAX_HASH_CALLS)
     self.assertFalse(verify_frontier_compact(f,bytes([levels[-1][0][0]^1])+levels[-1][0][1:],ix))
     self.assertFalse(verify_frontier_compact(f,levels[-1][0],ix[:-1]))
 
@@ -142,9 +145,12 @@ class MerkleTests(unittest.TestCase):
     indices=tuple(range(n)); picked=tuple(enumerate(leaves)); proofs=tuple(
       individual_proof(i,leaf,levels) for i,leaf in picked)
     frontier=make_frontier(n,picked,levels)
-    self.assertTrue(verify_shared_paths(proofs,n,levels[-1][0],indices))
-    self.assertTrue(verify_frontier(frontier,levels[-1][0],indices))
-    self.assertTrue(verify_frontier_compact(frontier,levels[-1][0],indices))
+    shared_metrics=Metrics(); frontier_metrics=Metrics(); compact_metrics=Metrics()
+    self.assertTrue(verify_shared_paths(proofs,n,levels[-1][0],indices,shared_metrics))
+    self.assertTrue(verify_frontier(frontier,levels[-1][0],indices,frontier_metrics))
+    self.assertTrue(verify_frontier_compact(frontier,levels[-1][0],indices,compact_metrics))
+    self.assertLessEqual(max(shared_metrics.hash_calls,frontier_metrics.hash_calls,
+                             compact_metrics.hash_calls),MAX_HASH_CALLS)
     larger=MAX_BATCH_ITEMS+1; too_many_indices=tuple(range(larger))
     too_many_proofs=(None,)*larger
     self.assertFalse(verify_shared_paths(too_many_proofs,larger*2,b"r"*32,too_many_indices))
@@ -154,6 +160,23 @@ class MerkleTests(unittest.TestCase):
     self.assertEqual(measured.hash_calls,0)
     self.assertFalse(verify_frontier_compact(over,b"r"*32,too_many_indices,measured))
     self.assertEqual(measured.hash_calls,0)
+
+ def test_explicit_proof_byte_and_hash_call_budgets(self):
+    _,root,proofs,frontier=self.fixture()
+    expected=tuple(p.index for p in proofs)
+    self.assertEqual(MAX_TREE_HEIGHT,16)
+    self.assertEqual(MAX_INDIVIDUAL_PROOF_BYTES,MAX_LEAF_BYTES+MAX_TREE_HEIGHT*32)
+    self.assertEqual(MAX_TOTAL_PATH_PROOF_BYTES,
+                     MAX_TOTAL_LEAF_BYTES+MAX_BATCH_ITEMS*MAX_TREE_HEIGHT*32)
+    self.assertEqual(MAX_FRONTIER_PROOF_BYTES,
+                     MAX_TOTAL_LEAF_BYTES+MAX_FRONTIER_NODES*32)
+    self.assertEqual(MAX_HASH_CALLS,MAX_BATCH_ITEMS*(MAX_TREE_HEIGHT+1))
+    shared=Metrics(); frontier_m=Metrics(); compact=Metrics()
+    self.assertTrue(verify_shared_paths(proofs,16,root,expected,shared))
+    self.assertTrue(verify_frontier(frontier,root,expected,frontier_m))
+    self.assertTrue(verify_frontier_compact(frontier,root,expected,compact))
+    self.assertLessEqual(max(shared.hash_calls,frontier_m.hash_calls,compact.hash_calls),
+                         MAX_HASH_CALLS)
 
  def test_frontier_and_leaf_byte_caps(self):
     root=b"r"*32; leaves=((0,b"x"),); indices=(0,)

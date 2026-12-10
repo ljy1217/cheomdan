@@ -4,8 +4,10 @@ Shared models and input bounds are in merkle_common; verification algorithms are
 kept in separate modules. Existing scripts can continue importing this module.
 """
 from merkle_common import (
-    Metrics, InclusionProof, FrontierProof, MAX_TREE_SIZE, MAX_BATCH_ITEMS,
-    MAX_FRONTIER_NODES, MAX_LEAF_BYTES, MAX_TOTAL_LEAF_BYTES, leaf_hash,
+    Metrics, InclusionProof, FrontierProof, MAX_TREE_SIZE, MAX_TREE_HEIGHT,
+    MAX_BATCH_ITEMS, MAX_FRONTIER_NODES, MAX_LEAF_BYTES, MAX_TOTAL_LEAF_BYTES,
+    MAX_INDIVIDUAL_PROOF_BYTES, MAX_TOTAL_PATH_PROOF_BYTES,
+    MAX_FRONTIER_PROOF_BYTES, MAX_HASH_CALLS, leaf_hash,
     node_hash, build_tree, individual_proof, make_frontier, _hash,
     _valid_size, _valid_verifier_size, _valid_leaf, _valid_index,
     _valid_metrics, _expected_set, _valid_expected_indices,

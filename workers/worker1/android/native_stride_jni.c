@@ -22,6 +22,10 @@ Java_org_att23_worker1_NativeBatch_digestOne(JNIEnv *env, jclass clazz,
     }
 
     const jsize length = (*env)->GetArrayLength(env, record);
+    if ((size_t)length > ATT23_MAX_RECORD_INPUT_BYTES) {
+        throw_exception(env, "java/lang/IllegalArgumentException", "record exceeds input byte limit");
+        return NULL;
+    }
     jbyte *bytes = (*env)->GetByteArrayElements(env, record, NULL);
     if (bytes == NULL) return NULL; /* Preserve a pending VM allocation exception. */
 
@@ -53,10 +57,11 @@ Java_org_att23_worker1_NativeBatch_digestFixedBatch(JNIEnv *env, jclass clazz,
     }
 
     /* NewByteArray and SetByteArrayRegion use signed jsize lengths. */
+    size_t input_bytes = 0;
+    size_t output_bytes = 0;
     if (record_count > INT_MAX / (jint)ATT23_DIGEST_BYTES ||
-        (size_t)record_count > SIZE_MAX / (size_t)record_bytes ||
-        (size_t)record_count > SIZE_MAX / ATT23_DIGEST_BYTES ||
-        (size_t)record_count > ATT23_MAX_BATCH_INPUT_BYTES / (size_t)record_bytes) {
+        !att23_batch_sizes_valid((size_t)record_count, (size_t)record_bytes,
+                                 &input_bytes, &output_bytes)) {
         throw_exception(env, "java/lang/IllegalArgumentException", "batch is too large");
         return NULL;
     }
@@ -77,7 +82,8 @@ Java_org_att23_worker1_NativeBatch_digestFixedBatch(JNIEnv *env, jclass clazz,
         return NULL;
     }
 
-    const jsize output_length = (jsize)(record_count * (jint)ATT23_DIGEST_BYTES);
+    (void)input_bytes;
+    const jsize output_length = (jsize)output_bytes;
     jbyteArray result = (*env)->NewByteArray(env, output_length);
     if (result == NULL) return NULL;
     if (count == 0) return result;

@@ -9,7 +9,10 @@ public final class NativeBatch {
     }
 
     /** Maximum input bytes accepted by one fixed-width batch call. */
+    public static final int MAX_RECORD_INPUT_BYTES = 16 * 1024 * 1024;
     public static final int MAX_BATCH_INPUT_BYTES = 16 * 1024 * 1024;
+    /** Maximum output bytes accepted by one fixed-width batch call. */
+    public static final int MAX_BATCH_OUTPUT_BYTES = 16 * 1024 * 1024;
 
     private NativeBatch() {}
 
