@@ -75,3 +75,33 @@
 ## 채택 판단
 
 메모리 절감은 로컬 x86_64 및 Linux hosted ARM64/x86_64에서 입증됐지만 후보는 대부분 느리다. 운영 적용을 승인하지 않고 production 기본 경로로 승격하지 않는다. 이 워커의 실험 결론은 메모리 상한이 핵심인 제한 조건에서 별도 평가할 만한 후보라는 데 그친다.
+
+## 첨단2-5 정리 이력
+
+이 정리 작업은 기준 ZIP `첨단2-4.zip` (SHA-256 `d2ed7df730003a78357c21277b62f29cae897cb7b377b392dd08cf450ee5a9c7`)을 기준으로 했다. 문서와 과거 중복 산출물만 정리했으며 코드, 알고리즘, raw measurements는 수정하지 않았다. 시험 및 CI는 다시 실행하지 않았다.
+
+기준으로 보존한 기술은 `verify_individual`, `verify_shared_paths`, `verify_frontier` 비교 구현이다. 이들은 측정 비교 기준이며 이 작업에서 새 운영 승인 판정을 받지 않았다. `verify_frontier_compact`는 2-4 실험 후보로 유지하되 실행 시간 악화 때문에 운영 적용 보류 상태다. 종료된 반복 증거 캐시 연구는 이 브랜치에 포함하지 않는다.
+
+변경 목록:
+
+- `workers/worker2/README.md`: 기준 비교기와 실험 후보의 상태, 재현 필요 파일을 구분해 기술.
+- `workers/worker2/REPORT-2-4.md`: 이 정리 기록, 보존 근거, 모바일1 미연동을 추가.
+- `workers/worker2/SHA256SUMS-2-4.txt`: 유지 파일과 workflow의 root-relative SHA-256 목록으로 갱신.
+
+삭제 목록—이전 2-3 작업에서 남은 중복 산출물이며 2-4 재현에 필요하지 않음:
+
+- `workers/worker2/REPORT.md`
+- `workers/worker2/SHA256SUMS`
+- `workers/worker2/benchmark-console.txt`
+- `workers/worker2/results.csv`
+- `workers/worker2/tests-console.txt`
+
+보존 목록—독립 재현·감사를 위해 필요한 실제 코드와 2-4 증거:
+
+- `workers/worker2/merkle_frontier.py`, `test_merkle_frontier.py`, `benchmark.py`
+- `workers/worker2/results-2-4-local-x86.csv`, `github-ci-x86.csv`, `github-ci-arm64.csv`
+- `workers/worker2/tests-2-4-local.log`, `benchmark-2-4-local-console.txt`
+- `workers/worker2/README.md`, `REPORT-2-4.md`, `SHA256SUMS-2-4.txt`
+- `.github/workflows/worker2-ci.yml` 및 2-4 Actions run 48492334060 링크
+
+첨단2-4의 원시 결과와 출처는 유지했다. 이 실험은 모바일1과 연동되지 않았으며 모바일1 원본도 접근·수정하지 않았다.
