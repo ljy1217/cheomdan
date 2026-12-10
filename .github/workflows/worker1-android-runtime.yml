@@ -2,7 +2,7 @@ name: Worker 1 Android runtime reliability check
 
 on:
   push:
-    branches: ["worker1/android-runtime-safety-2-7", "cleanup/att2-2-7-structure"]
+    branches: ["worker1/android-runtime-safety-2-7", "cleanup/att2-2-7-structure", "worker1/att2-9-jni-merkle-resource-caps"]
     paths:
       - "workers/worker1/android-runtime/**"
       - "workers/worker1/android/**"
@@ -116,6 +116,7 @@ jobs:
           cat "$RUNNER_TEMP/att27-evidence/maven-resolution-SHA256SUMS.txt" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run Android x86_64 emulator suite once (2-7 only)
+        if: github.ref != 'refs/heads/worker1/att2-9-jni-merkle-resource-caps'
         timeout-minutes: 20
         env:
           EVIDENCE_DIR: ${{ runner.temp }}/att27-evidence

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "worker2/**"
+      - "worker1/att2-9-jni-merkle-resource-caps"
       - "cleanup/att2-2-7-structure"
     paths:
       - "workers/worker2/*.py"
