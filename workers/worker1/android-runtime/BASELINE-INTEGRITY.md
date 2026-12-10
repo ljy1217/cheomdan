@@ -11,4 +11,4 @@ The read-only 첨단2-3 ZIP and source branch were left unchanged. In the 첨단
 - `src/stride_batch.c`
 - `src/stride_batch.h`
 
-The manifest correction changes no source code or test result. `sha256sum -c SHA256SUMS` passes for all 24 entries in this work copy.
+At that stage, `sha256sum -c SHA256SUMS` passed for the 24 original entries. The 첨단2-5 work copy adds Android runtime reliability files; its regenerated worker1 manifest contains 37 entries and is verified before commit.
