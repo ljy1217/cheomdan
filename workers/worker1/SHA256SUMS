@@ -1,7 +1,7 @@
 8f0e575841b350ad7531660070f6ee62e0bf42ce1b643b20be67c494e739dc8c  ./REPORT.md
 4443bf73fb084bcc9b56051d869b3cf619f22afe371fe42efc8fc3247fd57552  ./android-runtime/.gitignore
 c39e5fbb6085f786a43ff76a046a826d40acfdbeb1feedb0f1d9f5e5f797ee35  ./android-runtime/BASELINE-INTEGRITY.md
-9ba45dd5eb5835dce95ffa4efa26ea69cd099df1b8a49c55af6740614e89dc8a  ./android-runtime/LICENSES.md
+939016bb450aaec9fcbe69878e4376d38f37008492c3873c84e3451fd0b6440d  ./android-runtime/LICENSES.md
 d11c085524257f07716ff41c43a28ae9e3a4f83b24118507c2bc8e3ddb140a73  ./android-runtime/README.md
 5c7607ebd3e4969e33deb75d09ca45225a8465280b02d08a6d80dae2b41b4107  ./android-runtime/app/build.gradle
 6d01c2b2e757ad161cc8c9a5371a0cf9a3dada91f1ef680c45ed012254752049  ./android-runtime/app/src/main/AndroidManifest.xml
