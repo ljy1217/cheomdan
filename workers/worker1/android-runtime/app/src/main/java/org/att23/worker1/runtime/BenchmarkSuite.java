@@ -9,7 +9,6 @@ import org.att23.worker1.NativeBatch;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,14 +54,15 @@ final class BenchmarkSuite {
                 byte[][] records = BenchmarkOperations.makeRecords(count, width);
                 byte[] expected = BenchmarkOperations.baseline(records);
                 ByteBuffer direct = BenchmarkOperations.pack(records);
-                BenchmarkOperations.require(Arrays.equals(expected,
-                        NativeBatch.digestFixedBatch(direct, count, width)),
+                ByteBuffer directOutput = ByteBuffer.allocateDirect(count * 32);
+                BenchmarkOperations.require(BenchmarkOperations.sameBytes(expected,
+                        NativeBatch.digestFixedBatch(direct, directOutput, count, width)),
                         "baseline/candidate mismatch before timing: width=" + width + " count=" + count);
 
                 for (int i = 0; i < WARMUPS; i++) {
                     for (String mode : orderFor(i)) {
-                        byte[] got = BenchmarkOperations.executeMode(mode, records, direct, count, width, 1, MODES);
-                        BenchmarkOperations.require(Arrays.equals(expected, got), "warmup output mismatch: " + mode);
+                        ByteBuffer got = BenchmarkOperations.executeMode(mode, records, direct, directOutput, count, width, 1, MODES);
+                        BenchmarkOperations.require(BenchmarkOperations.sameBytes(expected, got), "warmup output mismatch: " + mode);
                     }
                 }
 
@@ -72,18 +72,18 @@ final class BenchmarkSuite {
                     for (String mode : orderFor(trial)) {
                         long wallStart = System.nanoTime();
                         long cpuStart = Debug.threadCpuTimeNanos();
-                        byte[] got = BenchmarkOperations.executeMode(mode, records, direct, count, width,
+                        ByteBuffer got = BenchmarkOperations.executeMode(mode, records, direct, directOutput, count, width,
                                 REPEATS_PER_TRIAL, MODES);
                         long cpuEnd = Debug.threadCpuTimeNanos();
                         long wallEnd = System.nanoTime();
-                        boolean equal = Arrays.equals(expected, got);
+                        boolean equal = BenchmarkOperations.sameBytes(expected, got);
                         BenchmarkOperations.require(equal, "timed output mismatch: " + mode + " trial=" + trial);
                         long calls = mode.equals(MODES[0]) ? (long) count * REPEATS_PER_TRIAL : REPEATS_PER_TRIAL;
                         DeviceTelemetry.PssSample memory = DeviceTelemetry.measurePeakPss(() -> {
                             for (int i = 0; i < PSS_REPEATS; i++) {
-                                byte[] sampled = BenchmarkOperations.executeMode(mode, records, direct, count,
+                                ByteBuffer sampled = BenchmarkOperations.executeMode(mode, records, direct, directOutput, count,
                                         width, 1, MODES);
-                                BenchmarkOperations.require(Arrays.equals(expected, sampled),
+                                BenchmarkOperations.require(BenchmarkOperations.sameBytes(expected, sampled),
                                         "memory-pass output mismatch: " + mode);
                             }
                         });

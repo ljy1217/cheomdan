@@ -2,11 +2,21 @@ import unittest
 from dataclasses import replace
 from merkle_frontier import (Metrics, InclusionProof, build_tree, individual_proof,
     make_frontier, verify_individual, verify_shared_paths, verify_frontier,
-    verify_frontier_compact, FrontierProof, leaf_hash, node_hash, MAX_TREE_SIZE,
+    verify_frontier_compact, verify_frontier_bytes, parse_frontier_proof, FrontierProof, leaf_hash, node_hash, MAX_TREE_SIZE, MAX_SERIALIZED_FRONTIER_PROOF_BYTES,
     MAX_BATCH_ITEMS, MAX_FRONTIER_NODES, MAX_LEAF_BYTES, MAX_TOTAL_LEAF_BYTES)
 from merkle_frontier import (MAX_TREE_HEIGHT, MAX_INDIVIDUAL_PROOF_BYTES,
     MAX_TOTAL_PATH_PROOF_BYTES, MAX_FRONTIER_PROOF_BYTES, MAX_HASH_CALLS)
 from experiments.rejected_hash_streaming import verify_frontier_streaming
+
+def encode_wire(proof):
+    import struct
+    out=bytearray(struct.pack(">4sB3sII",b"A2MF",1,b"\x00\x00\x00",proof.tree_size,len(proof.leaves)))
+    for index,leaf in proof.leaves:
+        out.extend(struct.pack(">II",index,len(leaf))); out.extend(leaf)
+    out.extend(struct.pack(">I",len(proof.frontier)))
+    for level,index,digest in proof.frontier:
+        out.extend(struct.pack(">HI",level,index)); out.extend(digest)
+    return bytes(out)
 
 class MerkleTests(unittest.TestCase):
  def fixture(self,n=16):
@@ -234,5 +244,31 @@ class MerkleTests(unittest.TestCase):
     for proof,claimed_root,indices in bad_inputs:
       self.assertFalse(verify_frontier(proof,claimed_root,indices))
       self.assertFalse(verify_frontier_streaming(proof,claimed_root,indices))
+
+
+ def test_bounded_wire_parser_is_zero_copy_for_leaf_payloads(self):
+    _,root,_,frontier=self.fixture(); expected=tuple(i for i,_ in frontier.leaves)
+    encoded=encode_wire(frontier)
+    parsed=parse_frontier_proof(encoded)
+    self.assertIsNotNone(parsed)
+    self.assertTrue(all(type(leaf) is memoryview and leaf.readonly and leaf.obj is encoded
+                        for _,leaf in parsed.leaves))
+    self.assertTrue(verify_frontier_bytes(encoded,root,expected))
+    self.assertTrue(verify_frontier_compact(parsed,root,expected))
+    self.assertTrue(verify_frontier(parsed,root,expected))
+    for bad in (encoded[:-1], encoded+b"\x00", b"NOPE"+encoded[4:],
+                encoded[:4]+b"\x02"+encoded[5:]):
+        self.assertIsNone(parse_frontier_proof(bad))
+        self.assertFalse(verify_frontier_bytes(bad,root,expected))
+    # Input is immutable so parsed views cannot observe post-parse mutation.
+    self.assertIsNone(parse_frontier_proof(bytearray(encoded)))
+    self.assertIsNone(parse_frontier_proof(b"\x00" * (MAX_SERIALIZED_FRONTIER_PROOF_BYTES + 1)))
+
+ def test_wire_count_over_limits_rejected_before_entry_allocation(self):
+    _,_,_,frontier=self.fixture(); encoded=bytearray(encode_wire(frontier))
+    # leaf_count is the final uint32 in the 16-byte header.
+    encoded[12:16]=(MAX_BATCH_ITEMS+1).to_bytes(4,"big")
+    self.assertIsNone(parse_frontier_proof(bytes(encoded)))
+    self.assertIsNone(parse_frontier_proof(b"A2MF\x01\x00\x00\x00" + b"\x00" * 8 + b"\x00" * 4))
 
 if __name__=="__main__": unittest.main(verbosity=2)

@@ -12,7 +12,7 @@
 
 ## 현재 기준
 
-The current development candidate is the 첨단2-9 branch `worker1/att2-9-jni-merkle-resource-caps`, based on the verified 첨단2-8 integration commit `38c3ff5c091ce6cd4c11fed1d5f7db7d2cffd0f5`. Current limits and validation status are recorded in `docs/att2-9-implementation-notes.md`. No older APK in the 첨단2-8 package is treated as an 첨단2-9 build; the new APK is produced as a commit-matched CI artifact.
+The 첨단2-10 candidate is developed on `worker1/att2-10-memory-bounded-jni-merkle` from verified 첨단2-9 commit `ec442d687892bb9bcab7761460199c81c5d978aa`. The branch reuses the existing caps and adds a bounded, zero-copy Merkle wire parser plus a caller-reused JNI direct-output path. Current test and delivery state is recorded in `docs/att2-10-development.md`; Android emulator execution is skipped because the repository already records its KVM limitation.
 
 `baseline/첨단2-2/worker1/`은 첨단2-2에서 C SHA-256 core를 고정 벡터·빈 입력·경계 조건 및 결과 일치 시험으로 통과시킨 소스다. 이전 호스트 timing은 ARM64/Android 성능 승인으로 간주하지 않는다. 첨단2-2 ZIP SHA-256은 `5ed7b5f5c4de5a59cd298efd5c081d4caa456527c27e4ca9fb4102b27db85f0e`다.
 

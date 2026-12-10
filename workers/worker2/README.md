@@ -45,3 +45,9 @@ proof 바이트 수는 API가 받는 이미 생성된 Python 객체의 논리 pa
 - `REPORT-2-4.md`, `SHA256SUMS-2-4.txt`: 결과·한계·무결성 기록
 
 원본 실행 명령은 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_merkle_frontier.py` 및 `PYTHONDONTWRITEBYTECODE=1 python3 benchmark.py`다. 첨단2-4 최종 CI run은 [48492334060](https://github.com/ljy1217/cheomdan/actions/runs/48492334060)이다. 첨단2-5 정리 작업에서는 재실행하지 않았다.
+
+## Bounded serialized proof input (2-10)
+
+`verify_frontier_bytes` accepts the canonical immutable `A2MF` v1 proof encoding. It checks the total wire-byte bound and every count/length before creating entry containers. Leaf payloads are read-only memory views into the original bytes; they are not copied into a second leaf buffer. Frontier digests are fixed 32-byte values and existing tree, leaf, batch, and frontier limits remain authoritative. Parsing rejects unknown versions, nonzero reserved bytes, truncation, excess bytes, and excessive counts.
+
+Encoding: 16-byte header (`A2MF`, version 1, 3 zero reserved bytes, big-endian tree size and leaf count); each leaf is big-endian index and byte length followed by bytes; a big-endian frontier count follows, then each frontier item is big-endian 16-bit level, 32-bit index, and 32-byte digest.

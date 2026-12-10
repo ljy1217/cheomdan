@@ -1,0 +1,5 @@
+첨단2-10 JNI 공통 C core sanitizer 확인
+명령: sh workers/worker1/run_sanitizers.sh
+결과: SELFTEST PASS empty vector, zero batch, equality, null/stride/overflow/output rejection
+설정: 기존 runner 정책에 따라 detect_leaks=0, AddressSanitizer와 UndefinedBehaviorSanitizer 활성
+주의: Android JNI wrapper/ART 실행이 아닌 host C sanitizer self-test

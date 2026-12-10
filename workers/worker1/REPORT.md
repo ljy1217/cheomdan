@@ -106,3 +106,8 @@ ARM64 Linux 후보 실행에서 20,480개 record를 9회씩 재고 batch 64의 �
 Android NDK job은 기준 JNI 코드와 이 후보의 JNI wrapper를 각각 NDK 27.3.13750724, API 26, `arm64-v8a`로 빌드·링크하고 AArch64 ELF 형식을 확인했다. 이건 Android ABI 교차 빌드 성공이다. Android 앱의 Java 컴파일·APK 패키징, 기기의 JNI 호출/출력 검증은 아직 아니다. `GetByteArrayElements`가 VM 복사본을 반환하는지는 기기에서만 확인할 수 있다.
 
 운영 판정은 **조건부 기술 후보**다. ARM64 Linux에서 일관된 이 배치 시험 우위는 재현됐으나 아직 실제 휴대폰 측정이 없고, 배치 1은 이득이 없다. 모바일1 적용 또는 운영 채택을 승인하지 않는다.
+
+
+## 첨단2-10 bounded memory update
+
+The fixed-stride JNI method now accepts a reusable direct output `ByteBuffer`. Java checks type, writability, count/stride multiplication, existing 16 MiB input/output caps, and both capacities before entering native code. JNI repeats the cap/capacity checks and rejects overlapping input/output address ranges before hashing. The native hot path writes each digest directly into caller-owned direct memory; it allocates no output staging buffer and requests no Java-array result copy. The baseline one-array `digestOne` path remains unchanged because pinning a large heap array across hashing would trade copies for a potentially long critical-array hold. Device-side performance and ART behavior are unmeasured until an Android runtime is available.

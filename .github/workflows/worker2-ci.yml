@@ -5,6 +5,7 @@ on:
     branches:
       - "worker2/**"
       - "worker1/att2-9-jni-merkle-resource-caps"
+      - "worker1/att2-10-memory-bounded-jni-merkle"
       - "cleanup/att2-2-7-structure"
     paths:
       - "workers/worker2/*.py"
@@ -72,3 +73,9 @@ jobs:
           PY
           cat results.csv
           cat results.csv >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare bounded wire parsing memory and time
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/cheomdan-src/workers/worker2"
+          PYTHONDONTWRITEBYTECODE=1 python3 benchmark-2-10.py | tee benchmark-2-10-console.txt
+          cat results-2-10/merkle-wire-benchmark.csv >> "$GITHUB_STEP_SUMMARY"

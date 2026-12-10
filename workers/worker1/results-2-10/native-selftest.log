@@ -1,0 +1,4 @@
+첨단2-10 JNI 공통 C core 호스트 확인
+명령: sh workers/worker1/run.sh
+결과: SELFTEST PASS empty vector, zero batch, equality, null/stride/overflow/output rejection
+주의: Android JNI wrapper/ART 실행이 아닌 기존 host C core self-test

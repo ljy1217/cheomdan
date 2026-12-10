@@ -15,20 +15,22 @@ final class BenchmarkOperations {
 
     private BenchmarkOperations() {}
 
-    static byte[] executeMode(String mode, byte[][] records, ByteBuffer direct, int count,
-                              int width, int repeats, String[] modes) {
-        byte[] output = null;
+    static ByteBuffer executeMode(String mode, byte[][] records, ByteBuffer direct,
+                              ByteBuffer directOutput, int count, int width, int repeats, String[] modes) {
+        ByteBuffer output = null;
         for (int r = 0; r < repeats; r++) {
             if (mode.equals(modes[0])) {
-                output = baseline(records);
+                output = ByteBuffer.wrap(baseline(records));
             } else if (mode.equals(modes[1])) {
                 direct.position(0);
-                output = NativeBatch.digestFixedBatch(direct, count, width);
+                NativeBatch.digestFixedBatch(direct, directOutput, count, width);
+                output = directOutput;
             } else {
                 direct.clear();
                 for (byte[] record : records) direct.put(record);
                 direct.flip();
-                output = NativeBatch.digestFixedBatch(direct, count, width);
+                NativeBatch.digestFixedBatch(direct, directOutput, count, width);
+                output = directOutput;
             }
         }
         return output;
@@ -60,21 +62,28 @@ final class BenchmarkOperations {
 
     static void runGuardTests() {
         require(hex(NativeBatch.digestOne(new byte[0])).equals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"), "SHA-256 empty vector");
-        require(NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), 0, 32).length == 0, "zero batch");
-        expectIllegal(() -> NativeBatch.digestFixedBatch(null, 0, 32), "null buffer");
-        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocate(32), 1, 32), "heap buffer");
-        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(32), -1, 32), "negative count");
-        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(32), 1, 0), "zero width");
-        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(31), 1, 32), "short capacity");
-        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), 2, Integer.MAX_VALUE), "input multiplication overflow/cap");
-        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), Integer.MAX_VALUE / 32 + 1, 32), "output overflow");
+        ByteBuffer zeroOutput = ByteBuffer.allocateDirect(0);
+        NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), zeroOutput, 0, 32);
+        require(zeroOutput.remaining() == 0, "zero batch");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(null, ByteBuffer.allocateDirect(0), 0, 32), "null buffer");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocate(32), ByteBuffer.allocateDirect(32), 1, 32), "heap buffer");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(32), ByteBuffer.allocateDirect(32), -1, 32), "negative count");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(32), ByteBuffer.allocateDirect(32), 1, 0), "zero width");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(32), ByteBuffer.allocate(32), 1, 32), "heap output buffer");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(32), ByteBuffer.allocateDirect(32).asReadOnlyBuffer(), 1, 32), "read-only output buffer");
+        ByteBuffer aliased = ByteBuffer.allocateDirect(64);
+        expectIllegal(() -> NativeBatch.digestFixedBatch(aliased, aliased, 1, 32), "overlapping input/output buffers");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(32), ByteBuffer.allocateDirect(31), 1, 32), "short output capacity");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(31), ByteBuffer.allocateDirect(32), 1, 32), "short capacity");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), ByteBuffer.allocateDirect(0), 2, Integer.MAX_VALUE), "input multiplication overflow/cap");
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), ByteBuffer.allocateDirect(0), Integer.MAX_VALUE / 32 + 1, 32), "output overflow");
         expectIllegal(() -> NativeBatch.digestOne(null), "null baseline input");
         expectIllegal(() -> NativeBatch.digestOne(new byte[NativeBatch.MAX_RECORD_INPUT_BYTES + 1]),
                 "single input above cap");
-        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), 1,
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(0), ByteBuffer.allocateDirect(0), 1,
                 NativeBatch.MAX_BATCH_INPUT_BYTES + 1), "input above cap");
         int tooManyOutputs = NativeBatch.MAX_BATCH_OUTPUT_BYTES / 32 + 1;
-        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(tooManyOutputs),
+        expectIllegal(() -> NativeBatch.digestFixedBatch(ByteBuffer.allocateDirect(tooManyOutputs), ByteBuffer.allocateDirect(0),
                 tooManyOutputs, 1), "output above cap before allocation");
 
         byte[] boundaryInput = new byte[NativeBatch.MAX_BATCH_INPUT_BYTES];
@@ -82,9 +91,10 @@ final class BenchmarkOperations {
         ByteBuffer boundary = ByteBuffer.allocateDirect(NativeBatch.MAX_BATCH_INPUT_BYTES);
         boundary.put(boundaryInput).flip();
         byte[] boundaryBaseline = NativeBatch.digestOne(boundaryInput);
-        byte[] boundaryBatch = NativeBatch.digestFixedBatch(boundary, 1, NativeBatch.MAX_BATCH_INPUT_BYTES);
-        require(Arrays.equals(boundaryBaseline, boundaryBatch), "input cap boundary output mismatch");
-        Log.i(TAG, "ATT29_CAP_TESTS=PASS input_max_bytes=" + NativeBatch.MAX_BATCH_INPUT_BYTES
+        ByteBuffer boundaryBatch = ByteBuffer.allocateDirect(32);
+        NativeBatch.digestFixedBatch(boundary, boundaryBatch, 1, NativeBatch.MAX_BATCH_INPUT_BYTES);
+        require(Arrays.equals(boundaryBaseline, toArray(boundaryBatch)), "input cap boundary output mismatch");
+        Log.i(TAG, "ATT210_BOUNDARY_TESTS=PASS input_max_bytes=" + NativeBatch.MAX_BATCH_INPUT_BYTES
                 + " output_max_bytes=" + NativeBatch.MAX_BATCH_OUTPUT_BYTES);
     }
 
@@ -99,6 +109,20 @@ final class BenchmarkOperations {
 
     static void require(boolean condition, String message) {
         if (!condition) throw new IllegalStateException(message);
+    }
+
+    static byte[] toArray(ByteBuffer buffer) {
+        ByteBuffer copy = buffer.duplicate();
+        byte[] bytes = new byte[copy.remaining()];
+        copy.get(bytes);
+        return bytes;
+    }
+
+    static boolean sameBytes(byte[] expected, ByteBuffer actual) {
+        if (actual == null || actual.remaining() != expected.length) return false;
+        ByteBuffer copy = actual.duplicate();
+        for (byte value : expected) if (copy.get() != value) return false;
+        return true;
     }
 
     private static String hex(byte[] bytes) {

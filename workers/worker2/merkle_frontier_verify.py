@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from merkle_common import FrontierProof, Metrics, MAX_BATCH_ITEMS, MAX_FRONTIER_NODES, MAX_TOTAL_LEAF_BYTES, _valid_expected_indices, _valid_index, _valid_leaf, _valid_metrics, _valid_verifier_size, leaf_hash, node_hash
+from merkle_common import FrontierProof, Metrics, parse_frontier_proof, MAX_BATCH_ITEMS, MAX_FRONTIER_NODES, MAX_TOTAL_LEAF_BYTES, _valid_expected_indices, _valid_index, _valid_leaf, _valid_metrics, _valid_verifier_size, leaf_hash, node_hash
 
 
 def _verify_frontier_with_hash(proof: FrontierProof, root: bytes,
@@ -178,3 +178,12 @@ def verify_frontier_compact(proof: FrontierProof, root: bytes,
         active = next_active
 
     return frontier_pos == len(frontier_rows) and len(active) == 1 and active[0] == (0, root)
+
+def verify_frontier_bytes(encoded: bytes, root: bytes,
+                          expected_indices: tuple[int,...],
+                          m: Metrics | None = None) -> bool:
+    """Bounded canonical-wire entry point; parse first, then use compact verify."""
+    proof = parse_frontier_proof(encoded)
+    return proof is not None and verify_frontier(proof, root, expected_indices, m)
+
+
