@@ -1,0 +1,26 @@
+tree pattern method median_wall_ms range_wall_ms median_cpu_ms median_peak_bytes hash_calls
+64 contiguous baseline_uncapped 0.059 0.057-0.066 0.059 7810 64
+64 contiguous resource_capped 0.062 0.060-0.072 0.062 7842 64
+64 random baseline_uncapped 0.081 0.076-0.159 0.081 11678 82
+64 random resource_capped 0.085 0.080-0.153 0.085 11710 82
+64 spaced baseline_uncapped 0.092 0.087-0.097 0.092 12506 95
+64 spaced resource_capped 0.098 0.093-0.152 0.099 12538 95
+256 contiguous baseline_uncapped 0.202 0.201-0.225 0.202 28850 256
+256 contiguous resource_capped 0.216 0.214-0.236 0.216 28882 256
+256 random baseline_uncapped 0.313 0.307-0.412 0.313 47670 345
+256 random resource_capped 0.317 0.313-0.387 0.316 47702 345
+256 spaced baseline_uncapped 0.330 0.330-0.415 0.330 48602 383
+256 spaced resource_capped 0.358 0.344-0.434 0.358 48634 383
+1024 contiguous baseline_uncapped 0.823 0.792-0.946 0.822 113394 1024
+1024 contiguous resource_capped 0.937 0.878-0.974 0.937 113426 1024
+1024 random baseline_uncapped 1.324 1.294-1.477 1.323 203094 1385
+1024 random resource_capped 1.399 1.340-1.489 1.399 203126 1385
+1024 spaced baseline_uncapped 1.399 1.390-1.527 1.399 212794 1535
+1024 spaced resource_capped 1.624 1.422-1.698 1.624 212826 1535
+4096 contiguous baseline_uncapped 3.493 3.453-3.845 3.492 475090 4096
+4096 contiguous resource_capped 3.854 3.574-4.213 3.852 475122 4096
+4096 random baseline_uncapped 5.822 5.653-6.236 5.820 891022 5548
+4096 random resource_capped 6.014 5.767-6.602 6.013 891054 5548
+4096 spaced baseline_uncapped 6.854 6.534-8.284 6.852 1002994 6143
+4096 spaced resource_capped 7.488 7.020-8.754 7.487 1003026 6143
+rows=120 file=results-2-7.csv

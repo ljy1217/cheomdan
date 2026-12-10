@@ -1,0 +1,12 @@
+test_abnormal_indices_sizes_paths_and_single_leaf (test_merkle_frontier.MerkleTests.test_abnormal_indices_sizes_paths_and_single_leaf) ... ok
+test_bad_leaf_and_bad_sibling_rejected (test_merkle_frontier.MerkleTests.test_bad_leaf_and_bad_sibling_rejected) ... ok
+test_conflicting_duplicate_sibling_and_duplicate_index_rejected (test_merkle_frontier.MerkleTests.test_conflicting_duplicate_sibling_and_duplicate_index_rejected) ... ok
+test_hash_call_reduction_for_dense_paths (test_merkle_frontier.MerkleTests.test_hash_call_reduction_for_dense_paths) ... ok
+test_malformed_external_objects_return_false (test_merkle_frontier.MerkleTests.test_malformed_external_objects_return_false) ... ok
+test_missing_extra_and_duplicate_frontier_rejected (test_merkle_frontier.MerkleTests.test_missing_extra_and_duplicate_frontier_rejected) ... ok
+test_same_leaf_set_and_root_all_modes (test_merkle_frontier.MerkleTests.test_same_leaf_set_and_root_all_modes) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.004s
+
+OK
