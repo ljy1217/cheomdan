@@ -78,11 +78,31 @@ NDK build script는 기준 worker script와 같은 Android NDK 27.3.13750724 con
 
 ## 미실시와 다음 검증
 
-- ARM64 Linux 네이티브 빌드/실행, Android NDK ABI cross-build와 실제 휴대폰 실행은 모두 미실시.
+- 신규 fixed-stride 후보의 ARM64 Linux 실행과 Android NDK ABI 교차 빌드는 GitHub Actions에서 완료했다. 실제 Android 휴대폰 실행은 미실시.
 - JNI 경계 비용, Java heap/direct buffer의 준비·복사 비용은 미측정. C API calls는 JNI 호출 횟수가 아니다.
 - peak memory/RSS, OpenSSL 내부 할당 수, 배터리, 전력, 열, 장기 반복 안정성은 미측정.
-- 다음 단계는 ARM64 Linux runner와 Android NDK arm64-v8a에서 각각 별도 재현하고, 같은 고정 입력/결과 검증을 거친 뒤 ARM64 기기의 통제된 온도 상태에서 JNI 및 전력 측정을 수행하는 것이다. 현재 호스트 벤치 수치는 휴대폰 배터리 절감률로 변환하지 않는다.
+- 다음 단계는 실제 Android 앱에 JNI 라이브러리를 패키징하고, 연결된 휴대폰에서 같은 해시 결과·시간·메모리·전력·온도를 측정하는 것이다. Linux ARM64 및 Android ABI 교차 빌드 수치를 휴대폰 배터리 절감률로 바꾸지 않는다.
 
 ## 의존성 및 라이선스
 
 OpenSSL EVP SHA-256 시스템 라이브러리를 사용하며 개발 환경은 OpenSSL 3.5.10이다. OpenSSL 3.x 자체는 Apache-2.0 계열 라이선스를 따른다. 이 deliverable의 신규 C 코드에는 별도 LICENSE 파일을 추가하지 않았다. 재사용 전 프로젝트 소유자에게 코드 재배포/사용 권한을 확인한다. 외부 OpenSSL 코드를 복사하거나 수정하지 않았다.
+
+## 감독관 독립 재시험 및 GitHub Actions
+
+감독관이 별도 사본에서 `sh ./run.sh`, `sh ./run_sanitizers.sh`를 다시 실행했다. 270개 결과가 모두 일치했고 ASan/UBSan 자가시험도 통과했다. CI는 OpenSSL 3.0.13을 사용했으며 호스트 측 agent 실행은 OpenSSL 3.5.10을 사용했다. 비교 작업 안에서는 두 경로가 같은 runner·동일 입력·동일 SHA-256 구현/정확성 확인을 사용했다.
+
+Worker1 브랜치 `worker1/arm64-batch-retest`, 시험 대상 커밋 `3d4cfe3c2e83e0e5c9cfe0dd41e9afaea1214904`, [GitHub Actions 실행](https://github.com/ljy1217/cheomdan/actions/runs/48468533154)은 전체 성공했다. 실제 x86_64 및 `aarch64` Linux runner에서 각각 270개 timing 표본 행이 모두 `outputs_equal=true`였다. 두 runner의 output-staging control도 10/10 행에서 일치했다. x86_64 ASan/UBSan 시험은 통과했다.
+
+ARM64 Linux 후보 실행에서 20,480개 record를 9회씩 재고 batch 64의 중앙 wall time은 다음과 같았다.
+
+| 입력 길이 | record별 baseline | fixed-stride 후보 | 관측 차이 | context 할당 수 (20,480 records) |
+|---:|---:|---:|---:|---:|
+| 32 B | 8.568 ms | 7.810 ms | -8.8% | 20,480 → 320 |
+| 80 B | 9.110 ms | 8.327 ms | -8.6% | 20,480 → 320 |
+| 256 B | 10.890 ms | 10.112 ms | -7.1% | 20,480 → 320 |
+
+같은 `aarch64` runner에서 batch 1은 각각 +0.7%, +0.6%, +0.3% 느렸다. 따라서 batch API 자체가 항상 이득이라고 판정하지 않는다. batch 4·16·64·256은 이 한 번의 hosted ARM64 실행과 9회 반복에서 관측상 더 빨랐지만, 실기기/JNI end-to-end 결과는 아니다. 시간값은 runner 내 비교 실험의 중앙값이며 휴대폰이나 배터리·발열 값이 아니다. 모든 크기·batch별 원시 측정행은 `results/github-ci-arm64.csv`에 보존했다.
+
+Android NDK job은 기준 JNI 코드와 이 후보의 JNI wrapper를 각각 NDK 27.3.13750724, API 26, `arm64-v8a`로 빌드·링크하고 AArch64 ELF 형식을 확인했다. 이건 Android ABI 교차 빌드 성공이다. Android 앱의 Java 컴파일·APK 패키징, 기기의 JNI 호출/출력 검증은 아직 아니다. `GetByteArrayElements`가 VM 복사본을 반환하는지는 기기에서만 확인할 수 있다.
+
+운영 판정은 **조건부 기술 후보**다. ARM64 Linux에서 일관된 이 배치 시험 우위는 재현됐으나 아직 실제 휴대폰 측정이 없고, 배치 1은 이득이 없다. 모바일1 적용 또는 운영 채택을 승인하지 않는다.
