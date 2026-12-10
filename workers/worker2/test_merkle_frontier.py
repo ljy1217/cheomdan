@@ -3,6 +3,7 @@ from dataclasses import replace
 from merkle_frontier import (Metrics, InclusionProof, build_tree, individual_proof,
     make_frontier, verify_individual, verify_shared_paths, verify_frontier,
     verify_frontier_compact)
+from experiments.rejected_hash_streaming import verify_frontier_streaming
 
 class MerkleTests(unittest.TestCase):
  def fixture(self,n=16):
@@ -17,6 +18,7 @@ class MerkleTests(unittest.TestCase):
     self.assertTrue(verify_shared_paths(proofs,16,root,expected))
     self.assertTrue(verify_frontier(frontier,root,expected))
     self.assertTrue(verify_frontier_compact(frontier,root,expected))
+    self.assertTrue(verify_frontier_streaming(frontier,root,expected))
     self.assertTrue(verify_frontier_compact(frontier,root,tuple(reversed(expected))))
  def test_bad_leaf_and_bad_sibling_rejected(self):
     leaves,root,proofs,frontier=self.fixture()
@@ -28,6 +30,7 @@ class MerkleTests(unittest.TestCase):
     nodes[0]=(level,index,bytes([digest[0]^1])+digest[1:])
     self.assertFalse(verify_frontier(replace(frontier,frontier=tuple(nodes)),root,tuple(i for i,_ in frontier.leaves)))
     self.assertFalse(verify_frontier_compact(replace(frontier,frontier=tuple(nodes)),root,tuple(i for i,_ in frontier.leaves)))
+    self.assertFalse(verify_frontier_streaming(replace(frontier,frontier=tuple(nodes)),root,tuple(i for i,_ in frontier.leaves)))
  def test_missing_extra_and_duplicate_frontier_rejected(self):
     _,root,_,f=self.fixture(); expected=tuple(i for i,_ in f.leaves)
     self.assertFalse(verify_frontier(replace(f,frontier=f.frontier[:-1]),root,expected))
@@ -81,6 +84,7 @@ class MerkleTests(unittest.TestCase):
     self.assertFalse(verify_shared_paths(proofs,16,root,expected,object()))
     self.assertFalse(verify_frontier(f,root,expected,object()))
     self.assertFalse(verify_frontier_compact(f,root,expected,object()))
+    self.assertFalse(verify_frontier_streaming(f,root,expected,object()))
     self.assertFalse(verify_frontier_compact(f,root,list(expected)))
     self.assertFalse(verify_frontier_compact(f,root,expected+(expected[0],)))
     self.assertFalse(verify_frontier_compact(f,root,(0,"bad")))
@@ -105,5 +109,26 @@ class MerkleTests(unittest.TestCase):
     self.assertEqual(d.hash_payload_allocations,c.hash_payload_allocations)
     self.assertFalse(verify_frontier_compact(f,bytes([levels[-1][0][0]^1])+levels[-1][0][1:],ix))
     self.assertFalse(verify_frontier_compact(f,levels[-1][0],ix[:-1]))
+
+ def test_streaming_hash_candidate_exact_reference_parity(self):
+    _,root,_,f=self.fixture(); expected=tuple(i for i,_ in f.leaves)
+    base=Metrics(); candidate=Metrics()
+    self.assertTrue(verify_frontier(f,root,expected,base))
+    self.assertTrue(verify_frontier_streaming(f,root,expected,candidate))
+    self.assertEqual(base.hash_calls,candidate.hash_calls)
+    self.assertEqual(base.hash_input_bytes,candidate.hash_input_bytes)
+    self.assertEqual(base.hash_payload_allocations,base.hash_calls)
+    self.assertEqual(candidate.hash_payload_allocations,0)
+    bad_inputs=(
+      (replace(f,leaves=f.leaves[:-1]),root,expected),
+      (f,bytes([root[0]^1])+root[1:],expected),
+      (replace(f,frontier=f.frontier[:-1]),root,expected),
+      (f,root,expected[:-1]),
+      (replace(f,frontier=f.frontier+(f.frontier[0],)),root,expected),
+      (replace(f,tree_size=12),root,expected),
+    )
+    for proof,claimed_root,indices in bad_inputs:
+      self.assertFalse(verify_frontier(proof,claimed_root,indices))
+      self.assertFalse(verify_frontier_streaming(proof,claimed_root,indices))
 
 if __name__=="__main__": unittest.main(verbosity=2)

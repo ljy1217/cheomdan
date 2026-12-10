@@ -116,7 +116,9 @@ def make_frontier(tree_size: int, leaves: tuple[tuple[int,bytes],...], levels) -
     return FrontierProof(tree_size,tuple(leaves),tuple(sorted(set(nodes))))
 
 
-def verify_frontier(proof: FrontierProof, root: bytes, expected_indices: tuple[int,...], m: Metrics | None = None) -> bool:
+def _verify_frontier_with_hash(proof: FrontierProof, root: bytes,
+                               expected_indices: tuple[int,...], m: Metrics | None,
+                               leaf_hash_fn, node_hash_fn) -> bool:
     if type(proof) is not FrontierProof: return False
     n=proof.tree_size
     if not _valid_size(n) or type(root) is not bytes or len(root)!=32 or not _valid_metrics(m) or type(proof.leaves) is not tuple or not proof.leaves or type(proof.frontier) is not tuple or not _expected_set(expected_indices,n): return False
@@ -141,7 +143,7 @@ def verify_frontier(proof: FrontierProof, root: bytes, expected_indices: tuple[i
             if (i^1) not in active: expected.add((level,i^1))
         active={i>>1 for i in active}
     if set(frontier)!=expected: return False # no missing or superfluous siblings
-    active={i:leaf_hash(leaf,m) for i,leaf in proof.leaves}
+    active={i:leaf_hash_fn(leaf,m) for i,leaf in proof.leaves}
     for level in range(n.bit_length()-1):
         parents={}
         for parent in sorted({i>>1 for i in active}):
@@ -149,9 +151,15 @@ def verify_frontier(proof: FrontierProof, root: bytes, expected_indices: tuple[i
             left=active.get(li,frontier.get((level,li)))
             right=active.get(ri,frontier.get((level,ri)))
             if left is None or right is None: return False
-            parents[parent]=node_hash(left,right,m)
+            parents[parent]=node_hash_fn(left,right,m)
         active=parents
     return active.get(0)==root
+
+
+def verify_frontier(proof: FrontierProof, root: bytes,
+                    expected_indices: tuple[int,...], m: Metrics | None = None) -> bool:
+    """Reference verifier using concatenated domain-separated SHA-256 payloads."""
+    return _verify_frontier_with_hash(proof, root, expected_indices, m, leaf_hash, node_hash)
 
 
 def verify_frontier_compact(proof: FrontierProof, root: bytes,
