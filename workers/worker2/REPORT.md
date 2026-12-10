@@ -4,7 +4,7 @@
 
 RFC 9162 Merkle inclusion hashing을 유지하면서 한 배치의 여러 leaf 증명에서 중복 ancestor 계산을 한 번으로 합치는 후보를 구현했다. 개별 경로 baseline보다 hash call이 모든 실행 조합에서 감소했고, 모든 측정 조합에서 중앙 wall time도 baseline보다 낮았다. 따라서 계산 절감 자체는 입증됐다.
 
-다만 frontier multiproof는 검증 중 임시 메모리를 더 쓰며, 4,096-leaf random 입력에서는 full-path batch comparator가 조금 더 빨랐다. 모든 용도에 기본 채택할 수 있는 결과는 아니다. 연속/고밀도 요청 또는 증명 전송량이 중요한 경우에만 추가 Android ARM64 및 메모리 시험 후보로 보존하고, 현재 운영 적용은 승인하지 않는다. 어떤 노드도 요청 간 캐시하지 않는다.
+다만 frontier multiproof는 검증 중 임시 메모리를 더 쓴다. full-path batch comparator와의 시간 우열은 위치 분포와 실행 환경에 따라 다르다. 이 host run에서는 4,096-leaf random 입력에서 full-path batch가 약간 더 빨랐고 spaced input에서 frontier가 더 빨랐다. GitHub ARM64 run에서는 random frontier가 full-path보다 약간 빨랐고 spaced frontier가 느렸다. 모든 용도에 기본 채택할 수 있는 결과는 아니다. 추가 Android 메모리·전송 시험 후보로 보존하고, 현재 운영 적용은 승인하지 않는다. 어떤 노드도 요청 간 캐시하지 않는다.
 
 ## 표준 및 검증 모델
 
@@ -53,3 +53,22 @@ python benchmark.py
 ```
 
 마지막 실행: Python 3.12 환경, unittest `Ran 7 tests ... OK`, benchmark exit code 0. [`tests-console.txt`](tests-console.txt)와 [`benchmark-console.txt`](benchmark-console.txt)는 실행 로그다. Android/NDK/ARM64, 배터리, 발열, RSS, 네트워크 전송, 불규칙 leaf count, 실제 로그 시스템 장애 주입은 미실시다. 생산 적용 전에는 표준의 임의 tree size 처리, proof wire encoding, expected index 전달 주체, 동시성 및 모바일 메모리 압박을 별도로 검증해야 한다.
+
+## 감독관 독립 재시험 및 GitHub Actions
+
+감독관은 별도 임시 사본에서 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_merkle_frontier.py`와 `PYTHONDONTWRITEBYTECODE=1 python3 benchmark.py`를 다시 실행했다. 7개 테스트가 통과했고 108개 표본 행(4 tree sizes × 3 position patterns × 3 repetitions × 3 methods)이 생성됐다.
+
+Worker2 브랜치 `worker2/shared-frontier`, 시험 대상 커밋 `7d52cc829616ed9ba5d3b521124d817971d846ea`, [GitHub Actions 실행](https://github.com/ljy1217/cheomdan/actions/runs/48468573430)은 x86_64 및 `aarch64` Linux runner에서 모두 성공했다. 각 runner에서 7개 오류·정확성 테스트와 108개 조합을 실행했다. 4,096-leaf 시험의 중앙 wall time(ms)은 다음과 같다.
+
+| 위치 분포 | runner | 개별 증명 | 공통 경로 묶음 | frontier |
+|---|---|---:|---:|---:|
+| 연속 | x86_64 | 75.387 | 29.774 | 21.246 |
+| 무작위 | x86_64 | 76.259 | 42.061 | 40.369 |
+| 균등 간격 | x86_64 | 75.016 | 44.268 | 46.859 |
+| 연속 | ARM64 Linux | 115.786 | 43.866 | 31.903 |
+| 무작위 | ARM64 Linux | 117.212 | 60.573 | 60.051 |
+| 균등 간격 | ARM64 Linux | 116.843 | 64.915 | 70.135 |
+
+두 Linux runner에서도 frontier와 shared-path는 모든 입력에서 동일한 leaf set/root를 검증했고 개별 경로보다 해시 호출이 줄었다. 측정·검증한 원시 CSV는 `results/github-ci-x86.csv` 및 `results/github-ci-arm64.csv`다. 이는 hosted Linux/Python 결과다. Android NDK, Android 앱/기기, 통신량·실제 전력·온도 시험은 하지 않았다.
+
+독립 재시험과 Actions가 모두 통과했지만, 판정은 **조건부 실험 후보**다. 측정한 complete power-of-two trees와 선택 패턴 밖에서의 우위는 확인되지 않았다. frontier의 높은 임시 메모리 비용, 임의 leaf 수 처리와 wire format 부재 때문에 운영 채택을 승인하지 않는다.
