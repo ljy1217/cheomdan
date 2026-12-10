@@ -10,6 +10,7 @@ on:
       - "workers/worker1/src/stride_batch.h"
       - "scripts/android-build-common.sh"
       - ".github/workflows/worker1-android-runtime.yml"
+      - "docs/att2-9-implementation-notes.md"
 
 permissions:
   contents: read

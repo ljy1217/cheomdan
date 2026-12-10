@@ -29,8 +29,11 @@
 - C 주소·미정의 동작 sanitizer 자체 시험: 통과.
 - Merkle unittest: 12개 통과.
 - Merkle 비교 벤치마크: 120행, 동일 proof 및 설정으로 기존 uncapped reference와 resource-capped verifier를 비교했다. hash call 수는 쌍마다 같았다. resource-capped 쪽의 중앙 처리시간 오버헤드는 size-pattern 조합 12개의 중앙값 기준 7.6%였고 `tracemalloc` peak는 32 bytes 높았다. 표본이 5회이고 호스트 시험이므로 휴대폰 성능으로 해석하지 않는다.
-- Android SDK/NDK, Java, Gradle, adb가 이 작업 환경에 없어 Android 빌드와 JNI 호출 시험은 로컬 미실시다.
+- 첨단2-9 GitHub Actions에서 Android SDK/NDK 빌드, arm64-v8a 및 x86_64 JNI 라이브러리 빌드, debug APK 조립, APK artifact 보존 및 SHA-256 확인이 통과했다. Workflow run: `48546123794`.
+- Worker 2 CI: 통과. Workflow run: `48546124141`.
+- Native/Android ABI CI: 통과. Workflow run: `48545725107` (동일 코드 소스 커밋 `a02d05455f992593a87b94b4c1e499b6b4ef3a6a`; 이후 커밋은 CI 설정과 문서만 변경).
+- Android guard 시험은 APK에 포함됐으나 실행은 건너뛰어 미실시다. 에뮬레이터 단계는 첨단2-8에서 확인한 KVM 환경 문제를 반복하지 않도록 비활성화했다. 실제 휴대폰 실행·발열·배터리 시험도 미실시다.
 
 ## Android 검증 상태
 
-새 Android guard 시험은 단건 16 MiB + 1 byte 및 batch output 16 MiB + 1 byte 거부를 검사하도록 추가했다. APK 빌드 및 이 guard 시험은 같은 최종 커밋의 GitHub Actions 결과가 생성되기 전까지 미완료로 둔다. 에뮬레이터 단계는 첨단2-8에서 기록된 KVM 실행 환경 실패를 반복하지 않도록 이번 브랜치에서 실행하지 않는다. 실제 휴대폰 시험은 미실시다.
+새 Android guard 시험은 단건 16 MiB + 1 byte 및 batch output 16 MiB + 1 byte 거부를 검사하도록 추가했다. APK는 CI에서 조립·보존됐지만 Android guard 시험 자체는 아직 실행되지 않았다. 코드·APK의 최종 커밋 일치 여부와 APK SHA-256은 첨부 제출 manifest에 기록한다. 실제 휴대폰 시험은 미실시다.
