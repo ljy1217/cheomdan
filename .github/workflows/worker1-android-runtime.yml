@@ -1,0 +1,53 @@
+name: Worker 1 Android runtime harness
+
+on:
+  push:
+    branches: ["worker1/android-runtime-2-4"]
+    paths:
+      - "workers/worker1/android-runtime/**"
+      - "workers/worker1/android/**"
+      - "workers/worker1/src/**"
+      - "baseline/첨단2-2/worker1/src/**"
+      - ".github/workflows/worker1-android-runtime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-emulator-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+      - name: Install pinned Android SDK and NDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install \
+            "platform-tools" "platforms;android-35" "build-tools;35.0.0" \
+            "cmake;3.22.1" "ndk;27.3.13750724" "emulator" \
+            "system-images;android-35;google_apis;x86_64"
+      - name: Build JNI libraries for physical ARM64 and x86_64 emulator
+        run: bash workers/worker1/android-runtime/scripts/build-runtime-libs.sh
+      - name: Assemble debug APK
+        run: gradle --no-daemon --stacktrace -p workers/worker1/android-runtime :app:assembleDebug
+      - name: Run APK on x86_64 Android emulator
+        run: bash workers/worker1/android-runtime/scripts/run-emulator.sh workers/worker1/android-runtime/app/build/outputs/apk/debug/app-debug.apk
+      - name: Retain APK and emulator evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: att24-android-runtime-emulator-x86_64
+          if-no-files-found: error
+          path: |
+            workers/worker1/android-runtime/app/build/outputs/apk/debug/app-debug.apk
+            ${{ runner.temp }}/att24-raw.csv
+            ${{ runner.temp }}/att24-summary.csv
+            ${{ runner.temp }}/att24-logcat-captured.txt
