@@ -64,6 +64,7 @@ jobs:
           assert not bad, f"nonmatching outputs: {len(bad)}"
           print(f"RESULT rows={len(rows)} output_mismatches=0 arch={__import__('platform').machine()}")
           PY
+          cat results/raw_trials.csv
           cat results/raw_trials.csv >> "$GITHUB_STEP_SUMMARY"
       - name: x86 address and undefined behavior sanitizers
         if: matrix.arch == 'x86_64'

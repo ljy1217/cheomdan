@@ -45,7 +45,9 @@ cmake --build "$BUILD_DIR" --parallel 2
 
 LIBRARY="$BUILD_DIR/libatt2_batch_jni.so"
 test -s "$LIBRARY"
-"$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h "$LIBRARY" | grep -q 'Machine:.*AArch64'
+ELF_HEADER="$("$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h "$LIBRARY")"
+printf '%s\n' "$ELF_HEADER"
+printf '%s\n' "$ELF_HEADER" | grep -Eq 'Machine:.*AArch64'
 echo "ANDROID_NDK_CROSS_COMPILE_PASS abi=arm64-v8a api=26 openssl=$OPENSSL_VERSION"
 echo "ARTIFACT=$LIBRARY"
 echo "LIMITATION=compile-and-ELF-inspection-only; no Android device execution"
