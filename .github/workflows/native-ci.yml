@@ -39,6 +39,8 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: arm64-linux
     runs-on: ${{ matrix.runner }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout this repository and exact event ref
         run: |
@@ -47,7 +49,7 @@ jobs:
           git -C "$RUNNER_TEMP/cheomdan-src" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git -C "$RUNNER_TEMP/cheomdan-src" fetch --depth=1 origin "$GITHUB_REF"
           git -C "$RUNNER_TEMP/cheomdan-src" checkout --detach FETCH_HEAD
-          REPO_ID="$(curl --fail --silent --show-error "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+          REPO_ID="$(curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
           test "$REPO_ID" = "1490726044"
           echo "repository=$GITHUB_REPOSITORY repository_id=$REPO_ID"
           echo "commit=$(git -C "$RUNNER_TEMP/cheomdan-src" rev-parse HEAD)"
@@ -94,6 +96,8 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: arm64-linux
     runs-on: ${{ matrix.runner }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout exact public repository event ref
         run: |
@@ -102,7 +106,7 @@ jobs:
           git -C "$RUNNER_TEMP/cheomdan-src" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git -C "$RUNNER_TEMP/cheomdan-src" fetch --depth=1 origin "$GITHUB_REF"
           git -C "$RUNNER_TEMP/cheomdan-src" checkout --detach FETCH_HEAD
-          REPO_ID="$(curl --fail --silent --show-error "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+          REPO_ID="$(curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
           test "$REPO_ID" = "1490726044"
           echo "repository=$GITHUB_REPOSITORY repository_id=$REPO_ID"
           echo "commit=$(git -C "$RUNNER_TEMP/cheomdan-src" rev-parse HEAD)"
@@ -150,6 +154,8 @@ jobs:
     name: Android arm64-v8a NDK cross-compile
     if: github.event_name != 'push' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/worker1/')
     runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout this repository and exact event ref
         run: |
@@ -158,7 +164,7 @@ jobs:
           git -C "$RUNNER_TEMP/cheomdan-src" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git -C "$RUNNER_TEMP/cheomdan-src" fetch --depth=1 origin "$GITHUB_REF"
           git -C "$RUNNER_TEMP/cheomdan-src" checkout --detach FETCH_HEAD
-          REPO_ID="$(curl --fail --silent --show-error "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+          REPO_ID="$(curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
           test "$REPO_ID" = "1490726044"
           echo "repository=$GITHUB_REPOSITORY repository_id=$REPO_ID"
           echo "commit=$(git -C "$RUNNER_TEMP/cheomdan-src" rev-parse HEAD)"
