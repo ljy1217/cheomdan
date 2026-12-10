@@ -43,4 +43,4 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_merkle_frontier.py
 PYTHONDONTWRITEBYTECODE=1 python3 benchmark-2-6.py
 ```
 
-이번 비교는 x86_64 컴퓨터 시험이다. 자동 CI 또는 휴대폰 실행을 주장하지 않는다. 저장소 branch는 `worker2/merkle-bottleneck-2-6`; 기준 branch `worker2/att2-5-cleanup`의 시작 commit은 `3a2e791824c0b2cb221215dc44031fe5d151273c`다. 기준 ZIP `첨단2-5.zip` SHA-256은 `844c1727e339bba7441874158d2ebe1cede722cdf2bf506bf8b49f0f865216db`다. 모바일1과 연동하지 않았다.
+이번 직접 비교는 x86_64 컴퓨터 시험이다. 코드 commit [`89e846c`](https://github.com/ljy1217/cheomdan/commit/89e846c0d3990a9abcc6d5693b64ae6dee1d43d4) 이후 기존 branch workflow가 자동 실행되어 [run 48512813768](https://github.com/ljy1217/cheomdan/actions/runs/48512813768)이 성공했다. 이 자동 회귀 run은 `benchmark-2-6.py` 원시 측정값의 출처가 아니다. 해당 값은 앞서 표기한 단일 x86_64 direct benchmark에서 생성됐다. 실제 휴대폰 실행은 미실시다. 저장소 branch는 `worker2/merkle-bottleneck-2-6`; 기준 branch `worker2/att2-5-cleanup`의 시작 commit은 `3a2e791824c0b2cb221215dc44031fe5d151273c`다. 기준 ZIP `첨단2-5.zip` SHA-256은 `844c1727e339bba7441874158d2ebe1cede722cdf2bf506bf8b49f0f865216db`다. 모바일1과 연동하지 않았다.
