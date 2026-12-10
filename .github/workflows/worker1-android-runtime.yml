@@ -2,12 +2,13 @@ name: Worker 1 Android runtime reliability check
 
 on:
   push:
-    branches: ["worker1/android-runtime-safety-2-7"]
+    branches: ["worker1/android-runtime-safety-2-7", "cleanup/att2-2-7-structure"]
     paths:
       - "workers/worker1/android-runtime/**"
       - "workers/worker1/android/**"
       - "workers/worker1/src/stride_batch.c"
       - "workers/worker1/src/stride_batch.h"
+      - "scripts/android-build-common.sh"
       - ".github/workflows/worker1-android-runtime.yml"
 
 permissions:

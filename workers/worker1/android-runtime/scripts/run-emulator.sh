@@ -143,7 +143,7 @@ timeout --signal=TERM --kill-after=5s 300s bash -c '
   adb_path="$1"
   output="$2"
   while :; do
-    timeout --signal=TERM --kill-after=2s 15s "$adb_path" logcat -d -s Att24Bench:I Att24Bench:E >>"$output" 2>&1
+    timeout --signal=TERM --kill-after=2s 15s "$adb_path" logcat -d -s Att27Bench:I Att27Bench:E >>"$output" 2>&1
     rc=$?
     printf "logcat_poll_rc=%s\n" "$rc" >>"$output"
     if [[ "$rc" -ne 0 ]]; then exit "$rc"; fi

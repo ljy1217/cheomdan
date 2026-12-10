@@ -5,12 +5,14 @@ on:
     branches:
       - main
       - "worker1/**"
+      - "cleanup/att2-2-7-structure"
     paths:
       - "baseline/첨단2-2/worker1/**"
       - "workers/worker1/src/**"
       - "workers/worker1/run*.sh"
       - "workers/worker1/android/**"
       - "scripts/build-android-arm64.sh"
+      - "scripts/android-build-common.sh"
       - ".github/workflows/native-ci.yml"
   pull_request:
     branches:
@@ -21,6 +23,7 @@ on:
       - "workers/worker1/run*.sh"
       - "workers/worker1/android/**"
       - "scripts/build-android-arm64.sh"
+      - "scripts/android-build-common.sh"
       - ".github/workflows/native-ci.yml"
   workflow_dispatch:
 
@@ -86,7 +89,7 @@ jobs:
 
   worker1-fixed-stride:
     name: Fixed-stride candidate (${{ matrix.arch }})
-    if: startsWith(github.ref, 'refs/heads/worker1/')
+    if: startsWith(github.ref, 'refs/heads/worker1/') || github.ref == 'refs/heads/cleanup/att2-2-7-structure'
     strategy:
       fail-fast: false
       matrix:
@@ -152,7 +155,7 @@ jobs:
 
   android-arm64-cross-compile:
     name: Android arm64-v8a NDK cross-compile
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/worker1/')
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/worker1/') || github.ref == 'refs/heads/cleanup/att2-2-7-structure'
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
@@ -176,5 +179,5 @@ jobs:
       - name: Build pinned OpenSSL and Android JNI library
         run: bash "$RUNNER_TEMP/cheomdan-src/scripts/build-android-arm64.sh"
       - name: Cross-compile fixed-stride JNI candidate
-        if: startsWith(github.ref, 'refs/heads/worker1/')
+        if: startsWith(github.ref, 'refs/heads/worker1/') || github.ref == 'refs/heads/cleanup/att2-2-7-structure'
         run: bash "$RUNNER_TEMP/cheomdan-src/workers/worker1/android/build-android-arm64.sh"

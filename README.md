@@ -20,6 +20,12 @@
 
 호스트 C 시험은 `baseline/첨단2-2/worker1/`에서 `sh ./run_host.sh`로 실행한다. ARM64 native 시험과 NDK 빌드는 `.github/workflows/`에서 자동 실행된다. NDK job은 ARM64 Android ABI 바이너리를 교차 컴파일하고 ELF 기계 형식을 검사한다. Android 기기 실행/배터리/발열 시험은 포함하지 않는다.
 
+## 통합 정리 작업 브랜치
+
+`cleanup/att2-2-7-structure`는 워커1 Android 2-7과 워커2 Merkle 2-7을 별도 기준 커밋에서 통합한 정리 작업 브랜치다. `main`과 두 워커 원격 브랜치는 작업 대상으로 삼지 않는다. 이 브랜치도 실험실 코드이며 Android APK 실행·실기기·배터리 시험이 통과되기 전에는 정식 원본이나 운영 제품으로 간주하지 않는다.
+
+Android 실험 앱은 화면·시험 조정·정확성 검사·통계·기기 계측·파일 저장 책임을 별도 Java 클래스로 둔다. 세 Android 빌드 스크립트는 `scripts/android-build-common.sh`의 고정 OpenSSL/NDK 준비 절차를 공유하며, 기준/후보 CMake 소스와 ABI 산출물은 분리한다. 워커2의 `merkle_frontier.py`는 기존 import 호환 façade이고, 공통 검사와 알고리즘별 실행은 별도 모듈에 있다. 구조와 시험 상태는 `docs/att2-2-7-cleanup.md`에서 기록한다.
+
 ## 보안 및 라이선스
 
 공개 저장소에는 비밀키·토큰·계정 인증정보를 커밋하지 않는다. 현재 저장소에 프로젝트 자체의 `LICENSE`가 없으므로 공개 열람이 제3자 재사용 권한을 의미하지 않는다. 사용한 시스템 OpenSSL은 별도 런타임/빌드 의존성이며, worker2 연구 기록의 Python `cryptography` 의존성은 archive에 버전과 license expression을 기록했다. OpenSSL Android build workflow는 upstream source의 고정 SHA-256을 확인하고 임시 runner에서만 빌드한다. 외부 의존성 소스/바이너리는 저장소에 vendor하지 않는다.

@@ -1,0 +1,73 @@
+name: Worker 2 stateless Merkle experiments
+
+on:
+  push:
+    branches:
+      - "worker2/**"
+      - "cleanup/att2-2-7-structure"
+    paths:
+      - "workers/worker2/*.py"
+      - "workers/worker2/src/**"
+      - ".github/workflows/worker2-ci.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "workers/worker2/*.py"
+      - "workers/worker2/src/**"
+      - ".github/workflows/worker2-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  merkle:
+    name: Merkle verify and benchmark (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: arm64-linux
+    runs-on: ${{ matrix.runner }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify exact repository and checkout event ref
+        run: |
+          set -eu
+          REPO_ID="$(curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+          test "$REPO_ID" = "1490726044"
+          git init "$RUNNER_TEMP/cheomdan-src"
+          git -C "$RUNNER_TEMP/cheomdan-src" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -C "$RUNNER_TEMP/cheomdan-src" fetch --depth=1 origin "$GITHUB_REF"
+          git -C "$RUNNER_TEMP/cheomdan-src" checkout --detach FETCH_HEAD
+          echo "repository=$GITHUB_REPOSITORY repository_id=$REPO_ID"
+          echo "commit=$(git -C "$RUNNER_TEMP/cheomdan-src" rev-parse HEAD)"
+          python3 --version
+          uname -m
+      - name: Run malformed and correctness test suite
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/cheomdan-src/workers/worker2"
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_merkle_frontier.py
+      - name: Run exact-work benchmark and retain raw measurements
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/cheomdan-src/workers/worker2"
+          PYTHONDONTWRITEBYTECODE=1 python3 benchmark.py
+          python3 - results.csv <<'PY'
+          import csv, sys
+          with open(sys.argv[1], newline='') as f:
+              rows = list(csv.DictReader(f))
+          assert len(rows) == 240, f"expected 240 rows, got {len(rows)}"
+          assert {r["method"] for r in rows} == {"individual", "shared_paths", "frontier", "frontier_compact"}
+          assert len({(r["tree_size"], r["pattern"], r["rep"], r["method"]) for r in rows}) == 240
+          assert {r["rep"] for r in rows} == {str(i) for i in range(5)}
+          print(f"WORKER2_RESULT rows={len(rows)} methods=4 reps=5 arch={__import__('platform').machine()}")
+          PY
+          cat results.csv
+          cat results.csv >> "$GITHUB_STEP_SUMMARY"

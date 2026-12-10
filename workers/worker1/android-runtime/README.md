@@ -1,5 +1,7 @@
 # 첨단2-6 Android runtime reliability harness
 
+The 2-7 experiment app separates UI/lifecycle (`BenchmarkActivity`), trial orchestration (`BenchmarkSuite`), digest operations and correctness guards (`BenchmarkOperations`), statistics (`BenchmarkStatistics`), device telemetry (`DeviceTelemetry`), and private-file output (`BenchmarkResultStore`). It remains a measurement harness, not a production mobile app.
+
 This work continues the 첨단2-4 test harness without changing the SHA-256 algorithm or integrating into mobile1.
 
 ## One-run reliability changes
@@ -36,6 +38,9 @@ bash workers/worker1/android-runtime/scripts/run-emulator.sh workers/worker1/and
 
 
 ## 첨단2-7 안전성 및 재현 시험
+
+- 앱 Activity는 `Att27Bench` tag로 suite 완료를 기록하고 emulator 수집기는 같은 tag를 확인한다. 컴파일 성공이나 ABI 확인만으로 실행 성공을 선언하지 않는다.
+- OpenSSL archive/버전, Android API, NDK, CMake ELF 확인은 `scripts/android-build-common.sh`에서 공유한다. baseline JNI와 후보 JNI, 두 ABI의 소스·target·산출 경로는 분리한다.
 
 - `worker1/android-runtime-safety-2-7` 전용 branch에서만 실행합니다. JNI batch 입력은 최대 16 MiB이며 곱셈 overflow와 최대 입력 초과가 digest 전에 거부됩니다. 결과 길이도 JNI signed-size 한계를 검사합니다. 정확히 16 MiB 입력은 baseline 단건 JNI와 묶음 JNI의 SHA-256 출력이 같은지 확인합니다.
 - 같은 32/80/256 byte 레코드와 1/8/64 count 입력으로 단건 JNI, direct-buffer 묶음 JNI, 포장 비용 포함 묶음 JNI를 비교합니다. 원시 CSV에는 wall time, thread CPU, 출력 일치와 측정 구간의 시작/최대 PSS 및 PSS 증가량이 있습니다. PSS는 timed section 밖의 2ms 샘플링으로 구한 process-level sampled peak이며 allocation count를 뜻하지 않습니다.
