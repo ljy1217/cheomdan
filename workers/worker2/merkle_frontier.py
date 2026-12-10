@@ -154,6 +154,126 @@ def verify_frontier(proof: FrontierProof, root: bytes, expected_indices: tuple[i
     return active.get(0)==root
 
 
+def verify_frontier_compact(proof: FrontierProof, root: bytes,
+                            expected_indices: tuple[int,...],
+                            m: Metrics | None = None) -> bool:
+    """Verify a frontier using sorted arrays and a two-way merge, without maps/sets."""
+    if (type(proof) is not FrontierProof or not _valid_size(proof.tree_size)
+            or type(root) is not bytes or len(root) != 32 or not _valid_metrics(m)
+            or type(proof.leaves) is not tuple or not proof.leaves
+            or type(proof.frontier) is not tuple or type(expected_indices) is not tuple
+            or not expected_indices):
+        return False
+
+    n = proof.tree_size
+    height = n.bit_length() - 1
+    if any(not _valid_index(index, n) for index in expected_indices):
+        return False
+    expected = sorted(expected_indices)
+    if any(expected[i - 1] == expected[i] for i in range(1, len(expected))):
+        return False
+
+    # Validate before sorting so malformed heterogeneous objects fail closed.
+    leaf_rows = []
+    for item in proof.leaves:
+        if type(item) is not tuple or len(item) != 2:
+            return False
+        index, leaf = item
+        if not _valid_index(index, n) or type(leaf) is not bytes:
+            return False
+        leaf_rows.append((index, leaf))
+    leaf_rows.sort(key=lambda item: item[0])
+    if any(leaf_rows[i - 1][0] == leaf_rows[i][0] for i in range(1, len(leaf_rows))):
+        return False
+    if [index for index, _ in leaf_rows] != expected:
+        return False
+
+    frontier_rows = []
+    for node in proof.frontier:
+        if type(node) is not tuple or len(node) != 3:
+            return False
+        level, index, digest = node
+        if (type(level) is not int or type(index) is not int or type(digest) is not bytes
+                or level < 0 or level >= height or index < 0 or index >= (n >> level)
+                or len(digest) != 32):
+            return False
+        frontier_rows.append(node)
+    frontier_rows.sort(key=lambda item: (item[0], item[1]))
+    for i in range(1, len(frontier_rows)):
+        if frontier_rows[i - 1][:2] == frontier_rows[i][:2]:
+            return False
+
+    active = [(index, leaf_hash(leaf, m)) for index, leaf in leaf_rows]
+    frontier_pos = 0
+    for level in range(height):
+        # The exact frontier coordinate sequence is derived from selected nodes.
+        # It must match the supplied sequence, including no omitted or extra nodes.
+        check_pos = frontier_pos
+        for i, (index, _) in enumerate(active):
+            paired = ((index & 1) == 0 and i + 1 < len(active)
+                      and active[i + 1][0] == index + 1)
+            if (index & 1) and i > 0:
+                paired = active[i - 1][0] == index - 1
+            if paired:
+                continue
+            sibling = index ^ 1
+            if (check_pos >= len(frontier_rows)
+                    or frontier_rows[check_pos][0] != level
+                    or frontier_rows[check_pos][1] != sibling):
+                return False
+            check_pos += 1
+        if check_pos < len(frontier_rows) and frontier_rows[check_pos][0] == level:
+            return False
+
+        # Merge active digests with this level's boundary digests in index order.
+        # Every encountered sibling pair must be complete before it is hashed.
+        active_pos = 0
+        merge_frontier_pos = frontier_pos
+        next_active = []
+        left_digest = None
+        pending_parent = None
+        while (active_pos < len(active)
+               or (merge_frontier_pos < check_pos
+                   and frontier_rows[merge_frontier_pos][0] == level)):
+            have_active = active_pos < len(active)
+            have_frontier = (merge_frontier_pos < check_pos
+                             and frontier_rows[merge_frontier_pos][0] == level)
+            if have_active and have_frontier:
+                active_index = active[active_pos][0]
+                frontier_index = frontier_rows[merge_frontier_pos][1]
+                if active_index == frontier_index:
+                    return False
+                take_active = active_index < frontier_index
+            else:
+                take_active = have_active
+
+            if take_active:
+                node_index, digest = active[active_pos]
+                active_pos += 1
+            else:
+                _, node_index, digest = frontier_rows[merge_frontier_pos]
+                merge_frontier_pos += 1
+
+            if (node_index & 1) == 0:
+                if left_digest is not None:
+                    return False
+                left_digest = digest
+                pending_parent = node_index >> 1
+            else:
+                if left_digest is None or pending_parent != (node_index >> 1):
+                    return False
+                next_active.append((pending_parent, node_hash(left_digest, digest, m)))
+                left_digest = None
+                pending_parent = None
+
+        if left_digest is not None or merge_frontier_pos != check_pos:
+            return False
+        frontier_pos = check_pos
+        active = next_active
+
+    return frontier_pos == len(frontier_rows) and len(active) == 1 and active[0] == (0, root)
+
+
 def _valid_size(n): return type(n) is int and n>0 and n&(n-1)==0
 def _valid_index(i,n): return type(i) is int and 0<=i<n
 def _valid_metrics(m):

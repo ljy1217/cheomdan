@@ -62,10 +62,11 @@ jobs:
           import csv, sys
           with open(sys.argv[1], newline='') as f:
               rows = list(csv.DictReader(f))
-          assert len(rows) == 108, f"expected 108 rows, got {len(rows)}"
-          assert {r["method"] for r in rows} == {"individual", "shared_paths", "frontier"}
-          assert len({(r["tree_size"], r["pattern"], r["rep"], r["method"]) for r in rows}) == 108
-          print(f"WORKER2_RESULT rows={len(rows)} methods=3 arch={__import__('platform').machine()}")
+          assert len(rows) == 240, f"expected 240 rows, got {len(rows)}"
+          assert {r["method"] for r in rows} == {"individual", "shared_paths", "frontier", "frontier_compact"}
+          assert len({(r["tree_size"], r["pattern"], r["rep"], r["method"]) for r in rows}) == 240
+          assert {r["rep"] for r in rows} == {str(i) for i in range(5)}
+          print(f"WORKER2_RESULT rows={len(rows)} methods=4 reps=5 arch={__import__('platform').machine()}")
           PY
           cat results.csv
           cat results.csv >> "$GITHUB_STEP_SUMMARY"

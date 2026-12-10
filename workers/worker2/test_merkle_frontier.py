@@ -1,7 +1,8 @@
 import unittest
 from dataclasses import replace
 from merkle_frontier import (Metrics, InclusionProof, build_tree, individual_proof,
-    make_frontier, verify_individual, verify_shared_paths, verify_frontier)
+    make_frontier, verify_individual, verify_shared_paths, verify_frontier,
+    verify_frontier_compact)
 
 class MerkleTests(unittest.TestCase):
  def fixture(self,n=16):
@@ -15,6 +16,8 @@ class MerkleTests(unittest.TestCase):
     expected=tuple(p.index for p in proofs)
     self.assertTrue(verify_shared_paths(proofs,16,root,expected))
     self.assertTrue(verify_frontier(frontier,root,expected))
+    self.assertTrue(verify_frontier_compact(frontier,root,expected))
+    self.assertTrue(verify_frontier_compact(frontier,root,tuple(reversed(expected))))
  def test_bad_leaf_and_bad_sibling_rejected(self):
     leaves,root,proofs,frontier=self.fixture()
     bad=replace(proofs[0],leaf=b"not the committed leaf")
@@ -24,13 +27,18 @@ class MerkleTests(unittest.TestCase):
     nodes=list(frontier.frontier); level,index,digest=nodes[0]
     nodes[0]=(level,index,bytes([digest[0]^1])+digest[1:])
     self.assertFalse(verify_frontier(replace(frontier,frontier=tuple(nodes)),root,tuple(i for i,_ in frontier.leaves)))
+    self.assertFalse(verify_frontier_compact(replace(frontier,frontier=tuple(nodes)),root,tuple(i for i,_ in frontier.leaves)))
  def test_missing_extra_and_duplicate_frontier_rejected(self):
     _,root,_,f=self.fixture(); expected=tuple(i for i,_ in f.leaves)
     self.assertFalse(verify_frontier(replace(f,frontier=f.frontier[:-1]),root,expected))
+    self.assertFalse(verify_frontier_compact(replace(f,frontier=f.frontier[:-1]),root,expected))
     self.assertFalse(verify_frontier(replace(f,frontier=f.frontier+((99,0,b"x"*32),)),root,expected))
+    self.assertFalse(verify_frontier_compact(replace(f,frontier=f.frontier+((99,0,b"x"*32),)),root,expected))
     self.assertFalse(verify_frontier(replace(f,frontier=f.frontier+(f.frontier[0],)),root,expected))
+    self.assertFalse(verify_frontier_compact(replace(f,frontier=f.frontier+(f.frontier[0],)),root,expected))
     omitted=replace(f,leaves=f.leaves[:-1])
     self.assertFalse(verify_frontier(omitted,root,expected))
+    self.assertFalse(verify_frontier_compact(omitted,root,expected))
  def test_conflicting_duplicate_sibling_and_duplicate_index_rejected(self):
     _,root,proofs,_=self.fixture()
     # proofs for leaves 0 and 1 share the same level-1 sibling subtree.
@@ -51,6 +59,7 @@ class MerkleTests(unittest.TestCase):
     levels=build_tree((b"only",)); p=individual_proof(0,b"only",levels); root1=levels[-1][0]
     f=make_frontier(1,((0,b"only"),),levels)
     self.assertTrue(verify_individual(p,1,root1)); self.assertTrue(verify_frontier(f,root1,(0,)))
+    self.assertTrue(verify_frontier_compact(f,root1,(0,)))
  def test_malformed_external_objects_return_false(self):
     _,root,proofs,f=self.fixture(); expected=tuple(p.index for p in proofs)
     malformed_individual=(None,object(),replace(proofs[0],siblings=None),replace(proofs[0],siblings=[*proofs[0].siblings]))
@@ -59,13 +68,24 @@ class MerkleTests(unittest.TestCase):
     malformed_batches=(None,object(),(None,), (replace(proofs[0],siblings=None),))
     for batch in malformed_batches:
         self.assertFalse(verify_shared_paths(batch,16,root,expected))
-    bad_frontiers=(None,object(),replace(f,tree_size=None),replace(f,leaves=None),
+    bad_frontiers=(None,object(),replace(f,tree_size=None),replace(f,tree_size=12),replace(f,leaves=None),
                    replace(f,leaves=((0,),)),replace(f,frontier=None),replace(f,frontier=((0,1),)),
-                   replace(f,frontier=[[0,1,b"x"*32]]))
+                   replace(f,frontier=[[0,1,b"x"*32]]),
+                   replace(f,frontier=((0,True,b"x"*32),)),
+                   replace(f,frontier=((0,999,b"x"*32),)),
+                   replace(f,frontier=((0,1,b"short"),)),
+                   replace(f,leaves=((0,b"a"),(0,b"b"))))
     for bad in bad_frontiers:
         self.assertFalse(verify_frontier(bad,root,expected))
+        self.assertFalse(verify_frontier_compact(bad,root,expected))
     self.assertFalse(verify_shared_paths(proofs,16,root,expected,object()))
     self.assertFalse(verify_frontier(f,root,expected,object()))
+    self.assertFalse(verify_frontier_compact(f,root,expected,object()))
+    self.assertFalse(verify_frontier_compact(f,root,list(expected)))
+    self.assertFalse(verify_frontier_compact(f,root,expected+(expected[0],)))
+    self.assertFalse(verify_frontier_compact(f,root,(0,"bad")))
+    self.assertFalse(verify_frontier_compact(f,root,(True,)))
+    self.assertFalse(verify_frontier_compact(f,root,(object(),)))
     bad_metrics=Metrics(); bad_metrics.hash_calls=None
     self.assertFalse(verify_individual(proofs[0],16,root,bad_metrics))
     self.assertFalse(verify_shared_paths(proofs,16,root,expected,bad_metrics))
@@ -74,10 +94,16 @@ class MerkleTests(unittest.TestCase):
     n=256; leaves=tuple(("x%d"%i).encode() for i in range(n)); levels=build_tree(leaves)
     ix=tuple(range(n//2)); proofs=tuple(individual_proof(i,leaves[i],levels) for i in ix)
     picked=tuple((i,leaves[i]) for i in ix); f=make_frontier(n,picked,levels)
-    a=Metrics(); b=Metrics(); c=Metrics()
+    a=Metrics(); b=Metrics(); c=Metrics(); d=Metrics()
     self.assertTrue(all(verify_individual(p,n,levels[-1][0],a) for p in proofs))
     self.assertTrue(verify_shared_paths(proofs,n,levels[-1][0],ix,b))
     self.assertTrue(verify_frontier(f,levels[-1][0],ix,c))
+    self.assertTrue(verify_frontier_compact(f,levels[-1][0],ix,d))
     self.assertLess(b.hash_calls,a.hash_calls); self.assertLess(c.hash_calls,a.hash_calls)
+    self.assertEqual(d.hash_calls,c.hash_calls)
+    self.assertEqual(d.hash_input_bytes,c.hash_input_bytes)
+    self.assertEqual(d.hash_payload_allocations,c.hash_payload_allocations)
+    self.assertFalse(verify_frontier_compact(f,bytes([levels[-1][0][0]^1])+levels[-1][0][1:],ix))
+    self.assertFalse(verify_frontier_compact(f,levels[-1][0],ix[:-1]))
 
 if __name__=="__main__": unittest.main(verbosity=2)
