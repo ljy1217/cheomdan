@@ -12,7 +12,7 @@
 
 ## 현재 기준
 
-The 첨단2-10 candidate is developed on `worker1/att2-10-memory-bounded-jni-merkle` from verified 첨단2-9 commit `ec442d687892bb9bcab7761460199c81c5d978aa`. The branch reuses the existing caps and adds a bounded, zero-copy Merkle wire parser plus a caller-reused JNI direct-output path. Current test and delivery state is recorded in `docs/att2-10-development.md`; Android emulator execution is skipped because the repository already records its KVM limitation.
+The 첨단2-10 baseline candidate is `worker1/att2-10-memory-bounded-jni-merkle` at `91e36a3bf7522d6ef8fe7e76e7f752614aa8024c`. The 첨단2-11 code-organization review starts from that source commit on `cleanup/att2-11-code-organization`; it does not modify `main` or a worker branch. It retains the bounded Merkle wire parser and JNI direct-output path while separating wire framing from shared verifier data, aligning the wire benchmark's verifier, isolating a rejected experiment from CI, and correcting Android harness naming. See `docs/att2-11-structure-audit.md` for the inventory and change rationale. The Android APK remains a debug benchmark artifact; no physical-device performance is claimed.
 
 `baseline/첨단2-2/worker1/`은 첨단2-2에서 C SHA-256 core를 고정 벡터·빈 입력·경계 조건 및 결과 일치 시험으로 통과시킨 소스다. 이전 호스트 timing은 ARM64/Android 성능 승인으로 간주하지 않는다. 첨단2-2 ZIP SHA-256은 `5ed7b5f5c4de5a59cd298efd5c081d4caa456527c27e4ca9fb4102b27db85f0e`다.
 
@@ -24,7 +24,7 @@ The 첨단2-10 candidate is developed on `worker1/att2-10-memory-bounded-jni-mer
 
 ## 통합 정리 작업 브랜치
 
-`cleanup/att2-2-7-structure`는 워커1 Android 2-7과 워커2 Merkle 2-7을 별도 기준 커밋에서 통합한 정리 작업 브랜치다. `main`과 두 워커 원격 브랜치는 작업 대상으로 삼지 않는다. 이 브랜치도 실험실 코드이며 Android APK 실행·실기기·배터리 시험이 통과되기 전에는 정식 원본이나 운영 제품으로 간주하지 않는다.
+`cleanup/att2-2-7-structure`는 과거 2-7 정리 브랜치다. 현재 2-11 구조 정리는 `cleanup/att2-11-code-organization`에서 첨단2-10 커밋을 기준으로 진행한다. `main`과 워커 원격 브랜치는 수정·병합하지 않는다. 이 저장소는 연구·벤치마크용이며 debug APK 생성만으로 Android runtime, 실기기, 배터리 시험 또는 운영 제품을 승인하지 않는다.
 
 Android 실험 앱은 화면·시험 조정·정확성 검사·통계·기기 계측·파일 저장 책임을 별도 Java 클래스로 둔다. 세 Android 빌드 스크립트는 `scripts/android-build-common.sh`의 고정 OpenSSL/NDK 준비 절차를 공유하며, 기준/후보 CMake 소스와 ABI 산출물은 분리한다. 워커2의 `merkle_frontier.py`는 기존 import 호환 façade이고, 공통 검사와 알고리즘별 실행은 별도 모듈에 있다. 구조와 시험 상태는 `docs/att2-2-7-cleanup.md`에서 기록한다.
 

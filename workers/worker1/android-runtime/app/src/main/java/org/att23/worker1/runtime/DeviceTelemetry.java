@@ -90,7 +90,7 @@ final class DeviceTelemetry {
                         break;
                     }
                 }
-            }, "att27-pss-sampler");
+            }, "att211-pss-sampler");
             thread.setDaemon(true);
             thread.start();
         }

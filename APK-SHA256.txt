@@ -1,5 +1,6 @@
-HISTORICAL 첨단2-8 artifact only; this is not an 첨단2-9 APK.
-SHA-256: d1f90fea76d95758adc996a956aec9a4fc7a292a031f509356a0e7f6a776ed21
-Path: artifacts/app-debug.apk
-Build commit: 8c37b861d91b66dd3d8f22aba7e80d02ab917fb7
-Do not present or install this file as the 첨단2-9 build. 첨단2-9 APK requires a successful build of the 첨단2-9 source commit.
+The source repository does not store a reusable APK binary.
+Build a debug benchmark APK from the exact source commit using the
+worker1 Android workflow. Record the APK SHA-256 and signing certificate
+in the versioned release package after that workflow succeeds.
+APK compilation is not Android runtime, emulator, physical-device,
+thermal, battery, or power-saving evidence.

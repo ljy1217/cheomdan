@@ -11,7 +11,7 @@ import java.util.Locale;
 
 /** Input preparation, digest-path dispatch, and correctness guard checks. */
 final class BenchmarkOperations {
-    private static final String TAG = "Att27Bench";
+    private static final String TAG = "Att211Bench";
 
     private BenchmarkOperations() {}
 
@@ -94,7 +94,7 @@ final class BenchmarkOperations {
         ByteBuffer boundaryBatch = ByteBuffer.allocateDirect(32);
         NativeBatch.digestFixedBatch(boundary, boundaryBatch, 1, NativeBatch.MAX_BATCH_INPUT_BYTES);
         require(Arrays.equals(boundaryBaseline, toArray(boundaryBatch)), "input cap boundary output mismatch");
-        Log.i(TAG, "ATT210_BOUNDARY_TESTS=PASS input_max_bytes=" + NativeBatch.MAX_BATCH_INPUT_BYTES
+        Log.i(TAG, "ATT211_BOUNDARY_TESTS=PASS input_max_bytes=" + NativeBatch.MAX_BATCH_INPUT_BYTES
                 + " output_max_bytes=" + NativeBatch.MAX_BATCH_OUTPUT_BYTES);
     }
 

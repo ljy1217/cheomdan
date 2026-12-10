@@ -1,12 +1,12 @@
 import unittest
 from dataclasses import replace
+from unittest.mock import patch
 from merkle_frontier import (Metrics, InclusionProof, build_tree, individual_proof,
     make_frontier, verify_individual, verify_shared_paths, verify_frontier,
     verify_frontier_compact, verify_frontier_bytes, parse_frontier_proof, FrontierProof, leaf_hash, node_hash, MAX_TREE_SIZE, MAX_SERIALIZED_FRONTIER_PROOF_BYTES,
     MAX_BATCH_ITEMS, MAX_FRONTIER_NODES, MAX_LEAF_BYTES, MAX_TOTAL_LEAF_BYTES)
 from merkle_frontier import (MAX_TREE_HEIGHT, MAX_INDIVIDUAL_PROOF_BYTES,
     MAX_TOTAL_PATH_PROOF_BYTES, MAX_FRONTIER_PROOF_BYTES, MAX_HASH_CALLS)
-from experiments.rejected_hash_streaming import verify_frontier_streaming
 
 def encode_wire(proof):
     import struct
@@ -31,7 +31,6 @@ class MerkleTests(unittest.TestCase):
     self.assertTrue(verify_shared_paths(proofs,16,root,expected))
     self.assertTrue(verify_frontier(frontier,root,expected))
     self.assertTrue(verify_frontier_compact(frontier,root,expected))
-    self.assertTrue(verify_frontier_streaming(frontier,root,expected))
     self.assertTrue(verify_frontier_compact(frontier,root,tuple(reversed(expected))))
  def test_bad_leaf_and_bad_sibling_rejected(self):
     leaves,root,proofs,frontier=self.fixture()
@@ -43,7 +42,6 @@ class MerkleTests(unittest.TestCase):
     nodes[0]=(level,index,bytes([digest[0]^1])+digest[1:])
     self.assertFalse(verify_frontier(replace(frontier,frontier=tuple(nodes)),root,tuple(i for i,_ in frontier.leaves)))
     self.assertFalse(verify_frontier_compact(replace(frontier,frontier=tuple(nodes)),root,tuple(i for i,_ in frontier.leaves)))
-    self.assertFalse(verify_frontier_streaming(replace(frontier,frontier=tuple(nodes)),root,tuple(i for i,_ in frontier.leaves)))
  def test_missing_extra_and_duplicate_frontier_rejected(self):
     _,root,_,f=self.fixture(); expected=tuple(i for i,_ in f.leaves)
     self.assertFalse(verify_frontier(replace(f,frontier=f.frontier[:-1]),root,expected))
@@ -97,7 +95,6 @@ class MerkleTests(unittest.TestCase):
     self.assertFalse(verify_shared_paths(proofs,16,root,expected,object()))
     self.assertFalse(verify_frontier(f,root,expected,object()))
     self.assertFalse(verify_frontier_compact(f,root,expected,object()))
-    self.assertFalse(verify_frontier_streaming(f,root,expected,object()))
     self.assertFalse(verify_frontier_compact(f,root,list(expected)))
     self.assertFalse(verify_frontier_compact(f,root,expected+(expected[0],)))
     self.assertFalse(verify_frontier_compact(f,root,(0,"bad")))
@@ -224,28 +221,6 @@ class MerkleTests(unittest.TestCase):
     self.assertFalse(verify_frontier_compact(over_frontier,over_levels[-1][0],over_indices,measured))
     self.assertEqual(measured.hash_calls,0)
 
- def test_streaming_hash_candidate_exact_reference_parity(self):
-    _,root,_,f=self.fixture(); expected=tuple(i for i,_ in f.leaves)
-    base=Metrics(); candidate=Metrics()
-    self.assertTrue(verify_frontier(f,root,expected,base))
-    self.assertTrue(verify_frontier_streaming(f,root,expected,candidate))
-    self.assertEqual(base.hash_calls,candidate.hash_calls)
-    self.assertEqual(base.hash_input_bytes,candidate.hash_input_bytes)
-    self.assertEqual(base.hash_payload_allocations,base.hash_calls)
-    self.assertEqual(candidate.hash_payload_allocations,0)
-    bad_inputs=(
-      (replace(f,leaves=f.leaves[:-1]),root,expected),
-      (f,bytes([root[0]^1])+root[1:],expected),
-      (replace(f,frontier=f.frontier[:-1]),root,expected),
-      (f,root,expected[:-1]),
-      (replace(f,frontier=f.frontier+(f.frontier[0],)),root,expected),
-      (replace(f,tree_size=12),root,expected),
-    )
-    for proof,claimed_root,indices in bad_inputs:
-      self.assertFalse(verify_frontier(proof,claimed_root,indices))
-      self.assertFalse(verify_frontier_streaming(proof,claimed_root,indices))
-
-
  def test_bounded_wire_parser_is_zero_copy_for_leaf_payloads(self):
     _,root,_,frontier=self.fixture(); expected=tuple(i for i,_ in frontier.leaves)
     encoded=encode_wire(frontier)
@@ -270,5 +245,12 @@ class MerkleTests(unittest.TestCase):
     encoded[12:16]=(MAX_BATCH_ITEMS+1).to_bytes(4,"big")
     self.assertIsNone(parse_frontier_proof(bytes(encoded)))
     self.assertIsNone(parse_frontier_proof(b"A2MF\x01\x00\x00\x00" + b"\x00" * 8 + b"\x00" * 4))
+
+ def test_wire_api_rejects_cheap_invalid_arguments_before_parsing(self):
+    with patch("merkle_frontier_verify.parse_frontier_proof", side_effect=AssertionError("parser called")):
+        self.assertFalse(verify_frontier_bytes(b"malformed", b"short", (0,)))
+        self.assertFalse(verify_frontier_bytes(b"malformed", b"r" * 32, []))
+        self.assertFalse(verify_frontier_bytes(b"malformed", b"r" * 32,
+                                              tuple(range(MAX_BATCH_ITEMS + 1))))
 
 if __name__=="__main__": unittest.main(verbosity=2)

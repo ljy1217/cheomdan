@@ -17,7 +17,7 @@ import java.util.concurrent.Executors;
 
 /** UI and lifecycle only; measurements and report generation live in collaborators. */
 public final class BenchmarkActivity extends Activity {
-    private static final String TAG = "Att27Bench";
+    private static final String TAG = "Att211Bench";
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private TextView output;
     private Button runButton;
@@ -37,7 +37,7 @@ public final class BenchmarkActivity extends Activity {
         root.setPadding(24, 24, 24, 24);
 
         TextView title = new TextView(this);
-        title.setText("SHA-256 Android 실기기 시험\n기준 단건 JNI와 묶음 JNI를 같은 입력으로 비교합니다.");
+        title.setText("첨단2 JNI 벤치마크\n단건 기준과 묶음 JNI를 같은 입력으로 비교합니다.\n실행 환경과 기기 정보를 기록하며 unknown은 실기기로 확정하지 않습니다.");
         title.setTextSize(18f);
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
@@ -72,9 +72,9 @@ public final class BenchmarkActivity extends Activity {
                 report = new BenchmarkSuite(this, store).run();
                 store.saveReport(report);
                 lastReport = report;
-                Log.i(TAG, "ATT27_SUITE=PASS");
+                Log.i(TAG, "ATT211_SUITE=PASS");
             } catch (Throwable error) {
-                report = "ATT27_SUITE=FAIL " + error.getClass().getName() + ": " + error.getMessage() + "\n";
+                report = "ATT211_SUITE=FAIL " + error.getClass().getName() + ": " + error.getMessage() + "\n";
                 Log.e(TAG, report, error);
                 lastReport = report;
             }
@@ -90,7 +90,7 @@ public final class BenchmarkActivity extends Activity {
     private void copyResults() {
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard == null) return;
-        clipboard.setPrimaryClip(ClipData.newPlainText("첨단2-7 결과", lastReport));
+        clipboard.setPrimaryClip(ClipData.newPlainText("첨단2-11 벤치마크 결과", lastReport));
         output.append("\n결과 요약을 클립보드에 복사했습니다.\n");
     }
 

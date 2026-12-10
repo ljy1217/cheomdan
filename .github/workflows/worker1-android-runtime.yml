@@ -1,8 +1,8 @@
-name: Worker 1 Android runtime reliability check
+name: Worker 1 Android JNI benchmark build and runtime checks
 
 on:
   push:
-    branches: ["worker1/android-runtime-safety-2-7", "cleanup/att2-2-7-structure", "worker1/att2-9-jni-merkle-resource-caps", "worker1/att2-10-memory-bounded-jni-merkle"]
+    branches: ["worker1/android-runtime-safety-2-7", "cleanup/att2-2-7-structure", "worker1/att2-9-jni-merkle-resource-caps", "worker1/att2-10-memory-bounded-jni-merkle", "cleanup/att2-11-code-organization"]
     paths:
       - "workers/worker1/android-runtime/**"
       - "workers/worker1/android/**"
@@ -11,6 +11,9 @@ on:
       - "scripts/android-build-common.sh"
       - ".github/workflows/worker1-android-runtime.yml"
       - "docs/att2-9-implementation-notes.md"
+      - "docs/att2-11-structure-audit.md"
+      - "SHA256SUMS.txt"
+      - "APK-SHA256.txt"
 
 permissions:
   contents: read
@@ -39,8 +42,14 @@ jobs:
           set -euo pipefail
           sdkmanager --install \
             "platform-tools" "platforms;android-35" "build-tools;35.0.0" \
-            "cmake;3.22.1" "ndk;27.3.13750724" "emulator" \
-            "system-images;android-35;google_apis;x86_64"
+            "cmake;3.22.1" "ndk;27.3.13750724"
+
+      - name: Install emulator packages only for emulator-enabled branches
+        if: github.ref != 'refs/heads/worker1/att2-9-jni-merkle-resource-caps' && github.ref != 'refs/heads/worker1/att2-10-memory-bounded-jni-merkle' && github.ref != 'refs/heads/cleanup/att2-11-code-organization'
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
 
       - name: Build JNI libraries for arm64-v8a and x86_64 emulator
         timeout-minutes: 10
@@ -55,9 +64,12 @@ jobs:
           gradle --no-daemon --stacktrace -p workers/worker1/android-runtime :app:assembleDebug
           test -s workers/worker1/android-runtime/app/build/outputs/apk/debug/app-debug.apk
           APK="workers/worker1/android-runtime/app/build/outputs/apk/debug/app-debug.apk"
-          STAGE="$RUNNER_TEMP/att210-apk"
+          STAGE="$RUNNER_TEMP/att211-apk"
           mkdir -p "$STAGE"
           cp "$APK" "$STAGE/app-debug.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$STAGE/app-debug.apk" | tee "$STAGE/apk-signature.txt"
           (cd "$STAGE" && sha256sum app-debug.apk > SHA256SUMS && sha256sum -c SHA256SUMS)
           APK_SHA="$(awk '{print $1}' "$STAGE/SHA256SUMS")"
           APK_SIZE="$(stat -c '%s' "$STAGE/app-debug.apk")"
@@ -72,9 +84,9 @@ jobs:
         id: preserve_apk
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: att210-android-debug-apk
+          name: att211-android-debug-apk
           if-no-files-found: error
-          path: ${{ runner.temp }}/att210-apk/**
+          path: ${{ runner.temp }}/att211-apk/**
 
       - name: Verify APK artifact retention
         env:
@@ -82,8 +94,8 @@ jobs:
           APK_ARTIFACT_URL: ${{ steps.preserve_apk.outputs.artifact-url }}
         run: |
           set -euo pipefail
-          test -s "$RUNNER_TEMP/att210-apk/app-debug.apk"
-          (cd "$RUNNER_TEMP/att210-apk" && sha256sum -c SHA256SUMS)
+          test -s "$RUNNER_TEMP/att211-apk/app-debug.apk"
+          (cd "$RUNNER_TEMP/att211-apk" && sha256sum -c SHA256SUMS)
           test -n "$APK_ARTIFACT_ID"
           {
             echo "APK artifact id: $APK_ARTIFACT_ID"
@@ -94,9 +106,9 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/att210-evidence"
-          if [[ ! -f "$RUNNER_TEMP/att210-evidence/exit-status.txt" ]]; then
-            printf 'NOT_STARTED\n' > "$RUNNER_TEMP/att210-evidence/exit-status.txt"
+          mkdir -p "$RUNNER_TEMP/att211-evidence"
+          if [[ ! -f "$RUNNER_TEMP/att211-evidence/exit-status.txt" ]]; then
+            printf 'NOT_STARTED\n' > "$RUNNER_TEMP/att211-evidence/exit-status.txt"
           fi
 
       - name: Record Maven mirror coordinate checksums
@@ -111,35 +123,35 @@ jobs:
             echo "Repository mirror: https://maven-central.storage-download.googleapis.com/maven2/"
             echo "Coordinate: com.google.code.findbugs:jsr305:3.0.2"
             printf '%s\n' "${FILES[@]}"
-          } > "$RUNNER_TEMP/att210-evidence/maven-resolution.txt"
-          sha256sum "${FILES[@]}" | tee "$RUNNER_TEMP/att210-evidence/maven-resolution-SHA256SUMS.txt"
-          cat "$RUNNER_TEMP/att210-evidence/maven-resolution.txt" >> "$GITHUB_STEP_SUMMARY"
-          cat "$RUNNER_TEMP/att210-evidence/maven-resolution-SHA256SUMS.txt" >> "$GITHUB_STEP_SUMMARY"
+          } > "$RUNNER_TEMP/att211-evidence/maven-resolution.txt"
+          sha256sum "${FILES[@]}" | tee "$RUNNER_TEMP/att211-evidence/maven-resolution-SHA256SUMS.txt"
+          cat "$RUNNER_TEMP/att211-evidence/maven-resolution.txt" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/att211-evidence/maven-resolution-SHA256SUMS.txt" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Run Android x86_64 emulator suite once (2-7 only)
-        if: github.ref != 'refs/heads/worker1/att2-9-jni-merkle-resource-caps' && github.ref != 'refs/heads/worker1/att2-10-memory-bounded-jni-merkle'
+      - name: Run Android x86_64 emulator suite only on emulator-enabled branches
+        if: github.ref != 'refs/heads/worker1/att2-9-jni-merkle-resource-caps' && github.ref != 'refs/heads/worker1/att2-10-memory-bounded-jni-merkle' && github.ref != 'refs/heads/cleanup/att2-11-code-organization'
         timeout-minutes: 20
         env:
-          EVIDENCE_DIR: ${{ runner.temp }}/att210-evidence
+          EVIDENCE_DIR: ${{ runner.temp }}/att211-evidence
         run: |
           set -uo pipefail
           mkdir -p "$EVIDENCE_DIR"
           printf 'RUNNING; timeout or cancellation leaves this status\n' > "$EVIDENCE_DIR/exit-status.txt"
           set +e
           bash workers/worker1/android-runtime/scripts/run-emulator.sh \
-            "$RUNNER_TEMP/att210-apk/app-debug.apk" \
+            "$RUNNER_TEMP/att211-apk/app-debug.apk" \
             "$EVIDENCE_DIR" > "$EVIDENCE_DIR/runner.log" 2>&1
           rc=$?
           printf '%s\n' "$rc" > "$EVIDENCE_DIR/exit-status.txt"
           cat "$EVIDENCE_DIR/runner.log"
           exit "$rc"
 
-      - name: Preserve APK and emulator diagnostics (2-7)
+      - name: Preserve APK and emulator diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: att210-android-build-evidence
+          name: att211-android-build-evidence
           if-no-files-found: warn
           path: |
-            ${{ runner.temp }}/att210-apk/**
-            ${{ runner.temp }}/att210-evidence/**
+            ${{ runner.temp }}/att211-apk/**
+            ${{ runner.temp }}/att211-evidence/**

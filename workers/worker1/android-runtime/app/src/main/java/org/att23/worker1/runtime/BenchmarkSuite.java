@@ -13,9 +13,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Coordinates the fixed 2-7 trial matrix and preserves its prior ordering and output schema. */
+/** Coordinates the 첨단2-10 trial matrix and preserves its output schema. */
 final class BenchmarkSuite {
-    private static final String TAG = "Att27Bench";
+    private static final String TAG = "Att211Bench";
     private static final int[] WIDTHS = {32, 80, 256};
     private static final int[] COUNTS = {1, 8, 64};
     private static final int WARMUPS = 5;
@@ -113,6 +113,7 @@ final class BenchmarkSuite {
             }
         }
 
+        // Run memory-heavy boundary guards after performance/PSS samples so they cannot contaminate them.
         BenchmarkOperations.runGuardTests();
         DeviceTelemetry.BatterySnapshot batteryAfter = DeviceTelemetry.batterySnapshot(context);
         String thermalAfter = DeviceTelemetry.thermalStatus(context);
@@ -120,14 +121,14 @@ final class BenchmarkSuite {
                 .append(";battery_start_temp_c=").append(batteryBefore.temperatureC).append(";battery_end_temp_c=").append(batteryAfter.temperatureC)
                 .append(";thermal_start=").append(thermalBefore).append(";thermal_end=").append(thermalAfter).append('\n');
 
-        String all = "첨단2-7 Android 시험\n" + environment + "\n"
+        String all = "첨단2-11 Android JNI 벤치마크\n" + environment + "\n"
                 + "무결성: 단건 baseline과 묶음 후보 출력이 모든 조합에서 동일\n"
                 + "시험 조합: 3 record 길이 × 3 batch 수 × 15회 × 3 방식\n"
-                + "속도 비교는 기기/에뮬레이터 내부 결과이며 배터리 절감 추정으로 변환하지 않음\n"
+                + "속도·메모리 비교는 표시된 Android 실행 환경에만 해당하며 휴대폰 전력 절감으로 확대 해석하지 않음\n"
                 + "결과 파일: " + resultStore.resultFile().getAbsolutePath() + "\n\n요약 CSV:\n" + summary
-                + "\n원시 CSV: att27-raw.csv\n";
+                + "\n원시 CSV: att211-raw.csv\n";
         Log.i(TAG, raw.toString());
-        Log.i(TAG, "ATT27_SUMMARY_BEGIN\n" + summary + "ATT27_SUMMARY_END");
+        Log.i(TAG, "ATT211_SUMMARY_BEGIN\n" + summary + "ATT211_SUMMARY_END");
         resultStore.saveCsvs(raw.toString(), summary.toString());
         return all;
     }

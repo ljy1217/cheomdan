@@ -10,8 +10,8 @@ android {
         applicationId "org.att23.worker1.runtime"
         minSdk 26
         targetSdk 35
-        versionCode 7
-        versionName "2.7.0"
+        versionCode 11
+        versionName "2.11.0"
         ndk {
             abiFilters "arm64-v8a", "x86_64"
         }

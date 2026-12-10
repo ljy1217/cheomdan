@@ -3,11 +3,13 @@
 ## 현재 구조
 
 - `merkle_common.py`: proof 자료형, 입력 상한, 공통 입력 검사, 해시 및 시험 트리 생성.
+- `merkle_wire.py`: canonical A2MF byte framing, wire byte cap, immutable input parsing, zero-copy leaf views.
 - `merkle_individual.py`, `merkle_shared_paths.py`, `merkle_frontier_verify.py`: 알고리즘별 검증 실행.
 - `merkle_frontier.py`: 기존 import 경로를 유지하는 호환 façade. benchmark와 과거 스크립트의 호출 계약을 보존한다.
-- `test_merkle_frontier.py`: 정상·오류·입력 상한·폐기 후보 검증.
+- `test_merkle_frontier.py`: 현재 지원 API의 정상·오류·입력 상한·wire parser 회귀 검증. 폐기된 streaming 후보를 import하거나 실행하지 않는다.
 - `benchmark.py`, `benchmark-2-6.py`, `benchmark-2-7.py`: 실험별 고정 조건과 재현 측정. 과거 데이터와 조건이 달라 하나로 덮어쓰지 않는다.
 - `benchmark-2-9.py`: 기존 uncapped reference와 현재 제한 verifier를 같은 proof에서 비교하고 `results-2-9.csv`에 별도 저장한다.
+- `benchmark-2-10.py`: bounded copy decoder와 zero-copy decoder를 동일한 `verify_frontier_compact` 검증기로 비교한다. 두 decoder의 tree/leaf 형식 검사와 정상·손상 verdict parity를 먼저 확인한다. 기본 출력은 기존 `results-2-10/`이며, 2-11 CI는 `--output results-2-11/merkle-wire-benchmark.csv`를 지정해 이전 결과를 보존한다.
 
 ### 자원 상한의 계산
 
@@ -20,7 +22,7 @@
 
 proof 바이트 수는 API가 받는 이미 생성된 Python 객체의 논리 payload 기준이며, Python tuple/bytes 객체 오버헤드는 포함하지 않는다. 이 모듈은 raw proof decoder가 아니므로 호출자가 proof 객체를 만들기 전에 메모리 할당을 제한하지는 못한다. 검증기는 기존 개수·길이·형식 검사를 해시 전에 실행한다.
 
-이 디렉터리는 실험 코드다. 서비스/운영 verifier로 승인된 코드가 아니다. `verify_frontier_compact`와 streaming 실험은 보고서의 판정 상태를 따른다.
+이 디렉터리는 실험 코드다. 서비스/운영 verifier로 승인된 코드가 아니다. 현재 wire byte API는 bounded parser 뒤에 기존 compact verifier를 사용한다. 폐기된 streaming 후보는 `experiments/`에 보존하며 현재 verifier와 CI 테스트에서 분리한다. 수동 비교가 필요할 때만 worker2 디렉터리에서 `python3 experiments/check_rejected_hash_streaming.py`를 실행한다.
 
 ## 이력 보존
 

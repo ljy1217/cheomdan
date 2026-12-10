@@ -1,7 +1,8 @@
-"""Backward-compatible public API for the 첨단2-7 Merkle research package.
+"""Backward-compatible public API for the 첨단2 Merkle research package.
 
-Shared models and input bounds are in merkle_common; verification algorithms are
-kept in separate modules. Existing scripts can continue importing this module.
+Shared models and verifier bounds are in merkle_common, A2MF framing is in
+merkle_wire, and verification algorithms are separate. Existing scripts retain
+their import path through this façade.
 """
 from merkle_common import (
     Metrics, InclusionProof, FrontierProof, MAX_TREE_SIZE, MAX_TREE_HEIGHT,
@@ -9,10 +10,10 @@ from merkle_common import (
     MAX_INDIVIDUAL_PROOF_BYTES, MAX_TOTAL_PATH_PROOF_BYTES,
     MAX_FRONTIER_PROOF_BYTES, MAX_HASH_CALLS, leaf_hash,
     node_hash, build_tree, individual_proof, make_frontier, _hash,
-    parse_frontier_proof, MAX_SERIALIZED_FRONTIER_PROOF_BYTES,
     _valid_size, _valid_verifier_size, _valid_leaf, _valid_index,
     _valid_metrics, _expected_set, _valid_expected_indices,
 )
+from merkle_wire import parse_frontier_proof, MAX_SERIALIZED_FRONTIER_PROOF_BYTES
 from merkle_individual import verify_individual
 from merkle_shared_paths import verify_shared_paths
 from merkle_frontier_verify import (

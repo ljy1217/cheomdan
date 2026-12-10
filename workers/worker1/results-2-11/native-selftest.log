@@ -1,0 +1,1 @@
+SELFTEST PASS empty vector, zero batch, equality, null/stride/overflow/output rejection

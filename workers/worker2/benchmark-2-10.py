@@ -1,6 +1,7 @@
 """Compare bounded zero-copy proof parsing with the bounded copying reference."""
+import argparse
 import csv
-import hashlib
+import os
 import statistics
 import struct
 import time
@@ -10,6 +11,7 @@ from merkle_frontier import (
     Metrics, FrontierProof, MAX_BATCH_ITEMS, MAX_FRONTIER_NODES, MAX_LEAF_BYTES,
     MAX_TOTAL_LEAF_BYTES, MAX_SERIALIZED_FRONTIER_PROOF_BYTES, build_tree, make_frontier, parse_frontier_proof,
     verify_frontier, verify_frontier_compact, verify_frontier_bytes,
+    _valid_index, _valid_verifier_size,
 )
 
 REPS = 5
@@ -35,7 +37,8 @@ def decode_copy_reference(data):
     magic, version, reserved, tree_size, count = struct.unpack_from(">4sB3sII", data)
     if magic != b"A2MF" or version != 1 or reserved != b"\0\0\0":
         return None
-    if count < 1 or count > MAX_BATCH_ITEMS:
+    if (not _valid_verifier_size(tree_size) or count < 1 or count > MAX_BATCH_ITEMS
+            or count > tree_size):
         return None
     offset = 16
     leaves = []
@@ -45,7 +48,8 @@ def decode_copy_reference(data):
             return None
         index, length = struct.unpack_from(">II", data, offset)
         offset += 8
-        if length > MAX_LEAF_BYTES or length > len(data) - offset:
+        if (not _valid_index(index, tree_size) or length > MAX_LEAF_BYTES
+                or length > len(data) - offset):
             return None
         leaf_total += length
         if leaf_total > MAX_TOTAL_LEAF_BYTES:
@@ -85,7 +89,7 @@ def run(fn):
     return elapsed, peak, metrics
 
 
-def main():
+def main(output_path="results-2-10/merkle-wire-benchmark.csv"):
     rows = []
     cases = ((64, 64), (1024, 256), (4096, 4096))
     for count, width in cases:
@@ -97,6 +101,18 @@ def main():
         root = levels[-1][0]
         expected = tuple(range(count))
         encoded = wire_bytes(proof)
+        invalid_wires = (
+            encoded[:-1], encoded + b"\0",
+            encoded[:8] + struct.pack(">I", 3) + encoded[12:],
+            encoded[:16] + struct.pack(">I", count) + encoded[20:],
+        )
+        for invalid in invalid_wires:
+            copied = decode_copy_reference(invalid)
+            copy_valid = (copied is not None
+                          and verify_frontier_compact(copied, root, expected))
+            view_valid = verify_frontier_bytes(invalid, root, expected)
+            if copy_valid or view_valid or copy_valid != view_valid:
+                raise RuntimeError("malformed proof verdict differs between parser paths")
         methods = {
             "capped_dict_object": lambda m: verify_frontier(proof, root, expected, m),
             "capped_compact_object": lambda m: verify_frontier_compact(proof, root, expected, m),
@@ -135,7 +151,10 @@ def main():
                          "median_tracemalloc_peak_bytes": int(statistics.median(peaks)),
                          "hash_calls": ref_metrics.hash_calls,
                          "hash_input_bytes": ref_metrics.hash_input_bytes})
-    path = "results-2-10/merkle-wire-benchmark.csv"
+    path = output_path
+    output_dir = os.path.dirname(path)
+    if output_dir:
+        os.makedirs(output_dir, exist_ok=True)
     with open(path, "w", newline="") as output:
         writer = csv.DictWriter(output, fieldnames=rows[0].keys(), lineterminator="\n")
         writer.writeheader()
@@ -146,4 +165,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", default="results-2-10/merkle-wire-benchmark.csv")
+    main(parser.parse_args().output)

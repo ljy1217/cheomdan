@@ -27,4 +27,4 @@ done
 sha256sum \
   "$PROJECT_DIR/app/src/main/jniLibs/arm64-v8a/libatt23_stride_jni.so" \
   "$PROJECT_DIR/app/src/main/jniLibs/x86_64/libatt23_stride_jni.so"
-echo "ATT24_NATIVE_ABI_BUILDS_PASS arm64-v8a+x86_64; OpenSSL=${ATT2_OPENSSL_VERSION}; API=${ATT2_ANDROID_API}"
+echo "ATT211_NATIVE_ABI_BUILDS_PASS arm64-v8a+x86_64; OpenSSL=${ATT2_OPENSSL_VERSION}; API=${ATT2_ANDROID_API}"

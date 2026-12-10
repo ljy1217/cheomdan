@@ -15,7 +15,7 @@ final class BenchmarkResultStore {
     }
 
     File resultFile() {
-        return new File(context.getFilesDir(), "att27-result.txt");
+        return new File(context.getFilesDir(), "att211-result.txt");
     }
 
     void saveReport(String text) throws Exception {
@@ -24,8 +24,8 @@ final class BenchmarkResultStore {
 
     void saveCsvs(String raw, String summary) throws Exception {
         File directory = context.getFilesDir();
-        saveText(new File(directory, "att27-raw.csv"), raw);
-        saveText(new File(directory, "att27-summary.csv"), summary);
+        saveText(new File(directory, "att211-raw.csv"), raw);
+        saveText(new File(directory, "att211-summary.csv"), summary);
     }
 
     private static void saveText(File file, String text) throws Exception {

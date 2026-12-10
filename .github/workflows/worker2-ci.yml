@@ -7,10 +7,13 @@ on:
       - "worker1/att2-9-jni-merkle-resource-caps"
       - "worker1/att2-10-memory-bounded-jni-merkle"
       - "cleanup/att2-2-7-structure"
+      - "cleanup/att2-11-code-organization"
     paths:
       - "workers/worker2/*.py"
       - "workers/worker2/src/**"
       - ".github/workflows/worker2-ci.yml"
+      - "SHA256SUMS.txt"
+      - "docs/att2-11-structure-audit.md"
   pull_request:
     branches:
       - main
@@ -18,6 +21,8 @@ on:
       - "workers/worker2/*.py"
       - "workers/worker2/src/**"
       - ".github/workflows/worker2-ci.yml"
+      - "SHA256SUMS.txt"
+      - "docs/att2-11-structure-audit.md"
   workflow_dispatch:
 
 permissions:
@@ -53,9 +58,9 @@ jobs:
           uname -m
       - name: Run malformed and correctness test suite
         run: |
-          set -eu
+          set -euo pipefail
           cd "$RUNNER_TEMP/cheomdan-src/workers/worker2"
-          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_merkle_frontier.py
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_merkle_frontier.py 2>&1 | tee tests-2-11.log
       - name: Run exact-work benchmark and retain raw measurements
         run: |
           set -eu
@@ -75,7 +80,19 @@ jobs:
           cat results.csv >> "$GITHUB_STEP_SUMMARY"
       - name: Compare bounded wire parsing memory and time
         run: |
-          set -eu
+          set -euo pipefail
           cd "$RUNNER_TEMP/cheomdan-src/workers/worker2"
-          PYTHONDONTWRITEBYTECODE=1 python3 benchmark-2-10.py | tee benchmark-2-10-console.txt
-          cat results-2-10/merkle-wire-benchmark.csv >> "$GITHUB_STEP_SUMMARY"
+          PYTHONDONTWRITEBYTECODE=1 python3 benchmark-2-10.py --output results-2-11/merkle-wire-benchmark.csv | tee benchmark-2-11-console.txt
+          cat results-2-11/merkle-wire-benchmark.csv >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preserve worker2 source-test measurements
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: att211-worker2-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/cheomdan-src/workers/worker2/tests-2-11.log
+            ${{ runner.temp }}/cheomdan-src/workers/worker2/results.csv
+            ${{ runner.temp }}/cheomdan-src/workers/worker2/benchmark-2-11-console.txt
+            ${{ runner.temp }}/cheomdan-src/workers/worker2/results-2-11/merkle-wire-benchmark.csv

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from merkle_common import FrontierProof, Metrics, parse_frontier_proof, MAX_BATCH_ITEMS, MAX_FRONTIER_NODES, MAX_TOTAL_LEAF_BYTES, _valid_expected_indices, _valid_index, _valid_leaf, _valid_metrics, _valid_verifier_size, leaf_hash, node_hash
+from merkle_common import FrontierProof, Metrics, MAX_BATCH_ITEMS, MAX_FRONTIER_NODES, MAX_TOTAL_LEAF_BYTES, _valid_expected_indices, _valid_index, _valid_leaf, _valid_metrics, _valid_verifier_size, leaf_hash, node_hash
+from merkle_wire import parse_frontier_proof
 
 
 def _verify_frontier_with_hash(proof: FrontierProof, root: bytes,
@@ -182,8 +183,12 @@ def verify_frontier_compact(proof: FrontierProof, root: bytes,
 def verify_frontier_bytes(encoded: bytes, root: bytes,
                           expected_indices: tuple[int,...],
                           m: Metrics | None = None) -> bool:
-    """Bounded canonical-wire entry point; parse first, then use compact verify."""
+    """Validate cheap arguments, parse bounded wire data, then use compact verify."""
+    if (type(encoded) is not bytes or type(root) is not bytes or len(root) != 32
+            or not _valid_metrics(m) or type(expected_indices) is not tuple
+            or not expected_indices or len(expected_indices) > MAX_BATCH_ITEMS):
+        return False
     proof = parse_frontier_proof(encoded)
-    return proof is not None and verify_frontier(proof, root, expected_indices, m)
+    return proof is not None and verify_frontier_compact(proof, root, expected_indices, m)
 
 

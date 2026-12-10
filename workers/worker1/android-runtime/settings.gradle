@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "att27-android-runtime"
+rootProject.name = "att211-android-runtime"
 include(":app")
