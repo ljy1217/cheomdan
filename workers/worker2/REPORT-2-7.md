@@ -40,4 +40,4 @@
 - `benchmark-2-7.py`, `results-2-7.csv`, `benchmark-2-7-console.txt`, `tests-2-7.log`
 - `SHA256SUMS-2-7.txt`
 
-실행 환경은 Linux x86_64, Python 3.12.16이다. 실제 ARM64·Android·휴대폰 전력·발열 측정은 하지 않았다. `tracemalloc`은 Python 추적 peak이며 RSS 또는 기기 메모리값이 아니다. 모바일1과 연동하지 않았다. 전용 branch는 `worker2/merkle-resource-caps-2-7`이며 main 및 다른 저장소는 수정하지 않았다.
+직접 baseline/capped 측정 환경은 Linux x86_64, Python 3.12.16이다. 코드 commit [`264a822`](https://github.com/ljy1217/cheomdan/commit/264a82230ec6219fa5bce092089e4ff8878a2c3a) push 이후 기존 GitHub workflow [48519399381](https://github.com/ljy1217/cheomdan/actions/runs/48519399381)이 x86_64 Linux 및 arm64-linux job 모두 성공했다. 이 자동 workflow는 회귀 검증 및 저장소의 기존 benchmark를 실행했으며, 첨단2-7 raw 비교 CSV의 출처는 아니다. 실제 Android 휴대폰, 전력·발열은 측정하지 않았다. `tracemalloc`은 Python 추적 peak이며 RSS 또는 기기 메모리값이 아니다. 모바일1과 연동하지 않았다. 전용 branch는 `worker2/merkle-resource-caps-2-7`이며 main 및 다른 저장소는 수정하지 않았다.
