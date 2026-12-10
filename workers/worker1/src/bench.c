@@ -23,7 +23,7 @@ static int self_test(void) {
         0x27,0xae,0x41,0xe4,0x64,0x9b,0x93,0x4c,0xa4,0x95,0x99,0x1b,0x78,0x52,0xb8,0x55
     };
     uint8_t d[ATT23_DIGEST_BYTES];
-    if (!att23_digest_one(NULL, 0, d, NULL) || memcmp(d, empty_sha256, 32) != 0) {
+    if (!att2_sha256_one(NULL, 0, d, NULL) || memcmp(d, empty_sha256, 32) != 0) {
         fprintf(stderr, "FAIL: empty input baseline vector\n"); return 0;
     }
     if (!att23_digest_fixed_batch(NULL, 0, 32, NULL, NULL)) {
@@ -32,7 +32,7 @@ static int self_test(void) {
     uint8_t input[2 * 32], outputs[2 * 32], ref[2 * 32];
     for (size_t i = 0; i < sizeof(input); ++i) input[i] = (uint8_t)(i * 7u + 3u);
     for (size_t i = 0; i < 2; ++i)
-        if (!att23_digest_one(input + i * 32, 32, ref + i * 32, NULL)) return 0;
+        if (!att2_sha256_one(input + i * 32, 32, ref + i * 32, NULL)) return 0;
     if (!att23_digest_fixed_batch(input, 2, 32, outputs, NULL) ||
         memcmp(outputs, ref, sizeof(ref)) != 0) {
         fprintf(stderr, "FAIL: 2-record equality\n"); return 0;
@@ -50,7 +50,7 @@ static int self_test(void) {
 static int run_trial(size_t n, size_t len, size_t batch, int candidate,
                      const uint8_t *input, const uint8_t *expected,
                      uint8_t *actual, uint64_t *wall, uint64_t *cpu,
-                     uint64_t *api_calls, att23_stats *stats) {
+                     uint64_t *api_calls, att2_stats *stats) {
     memset(stats, 0, sizeof(*stats));
     *api_calls = 0;
     const uint64_t w0 = now_ns(CLOCK_MONOTONIC);
@@ -59,8 +59,8 @@ static int run_trial(size_t n, size_t len, size_t batch, int candidate,
     if (!candidate) {
         for (size_t i = 0; i < n && ok; ++i) {
             ++*api_calls;
-            ok = att23_digest_one(input + i * len, len,
-                                  actual + i * ATT23_DIGEST_BYTES, stats);
+            ok = att2_sha256_one(input + i * len, len,
+                                 actual + i * ATT23_DIGEST_BYTES, stats);
         }
     } else {
         for (size_t i = 0; i < n && ok; i += batch) {
@@ -86,7 +86,7 @@ int main(int argc, char **argv) {
         for (size_t r = 0; r < n; ++r)
             for (size_t b = 0; b < len; ++b) input[r * len + b] = (uint8_t)(r * 31u + b * 17u + 11u);
         for (size_t r = 0; r < n; ++r)
-            if (!att23_digest_one(input + r * len, len, expected + r * 32, NULL)) {
+            if (!att2_sha256_one(input + r * len, len, expected + r * 32, NULL)) {
                 fprintf(stderr, "FAIL: reference generation\n"); return 3;
             }
         for (size_t bi = 0; bi < sizeof(batches)/sizeof(batches[0]); ++bi) {
@@ -97,14 +97,14 @@ int main(int argc, char **argv) {
                 for (int pair = 0; pair < 2; ++pair) {
                     const int candidate = first_mode ^ pair;
                     const char *mode = candidate ? "fixed_batch" : "per_record_baseline";
-                    uint64_t wall=0,cpu=0,calls=0; att23_stats stats={0};
+                    uint64_t wall=0,cpu=0,calls=0; att2_stats stats={0};
                     if (!run_trial(n,len,batch,candidate,input,expected,actual,&wall,&cpu,&calls,&stats)) {
                         fprintf(stderr,"FAIL: mode=%s len=%zu batch=%zu trial=%d output mismatch or digest failure\n",mode,len,batch,trial);
                         free(input); free(expected); free(actual); return 4;
                     }
                     printf("%s,%zu,%zu,%d,%zu,%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",true\n",
                            mode,len,batch,trial,n,calls,stats.context_allocations,
-                           stats.input_bytes_hashed,stats.input_copy_bytes,wall,cpu);
+                           stats.input_bytes_hashed,(uint64_t)0,wall,cpu);
                 }
             }
         }

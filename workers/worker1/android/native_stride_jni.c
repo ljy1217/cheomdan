@@ -26,7 +26,7 @@ Java_org_att23_worker1_NativeBatch_digestOne(JNIEnv *env, jclass clazz,
     if (bytes == NULL) return NULL; /* Preserve a pending VM allocation exception. */
 
     uint8_t digest[ATT23_DIGEST_BYTES];
-    const int ok = att23_digest_one((const uint8_t *)bytes, (size_t)length, digest, NULL);
+    const int ok = att2_sha256_one((const uint8_t *)bytes, (size_t)length, digest, NULL);
     (*env)->ReleaseByteArrayElements(env, record, bytes, JNI_ABORT);
     if (!ok) {
         throw_exception(env, "java/lang/IllegalStateException", "SHA-256 failed");
