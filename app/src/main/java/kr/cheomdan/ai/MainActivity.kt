@@ -234,6 +234,6 @@ class MainActivity : Activity() {
 
     private companion object {
         const val MODEL = 1; const val DOC = 2; const val CHAT_DOC = 3; const val SAVE = 4; const val LOAD = 5; const val MIC = 6
-        val LINKS = mapOf("e4b" to "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm?download=true", "e2b" to "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm?download=true")
+        val LINKS = mapOf("e4b" to "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm?download=true", "e2b" to (CheomdanAi.BRAIN_URL + "?download=true"))
     }
 }

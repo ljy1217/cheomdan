@@ -39,6 +39,41 @@ object CheomdanAiTest {
     }
 
     @JvmStatic fun main(a: Array<String>) {
+        test("응답 콜백: 완료 후 늦은 글은 무시") {
+            val out = mutableListOf<String>(); val gate = ReplyGate({ out += it }, 50, 100, 20)
+            gate.piece("정상"); gate.finish(); gate.piece("늦은 답"); gate.await(); eq(out, listOf("정상"))
+        }
+        test("응답 콜백: 종료 신호 누락은 제한 시간에 실패") {
+            val gate = ReplyGate({}, 30, 100, 20)
+            yes(runCatching { gate.await() }.exceptionOrNull() is ReplyTimeout)
+        }
+        test("응답 콜백: 취소 후 늦은 글 거부, 종료 확인") {
+            val out = mutableListOf<String>(); val gate = ReplyGate({ out += it }, 100, 200, 30)
+            gate.piece("앞"); yes(gate.requestCancel()); yes(!gate.requestCancel()); gate.piece("뒤"); gate.cancelCompleted(); gate.finish(); gate.await(); eq(out, listOf("앞"))
+        }
+        test("응답 콜백: 취소 처리가 끝나지 않으면 재사용 불가") {
+            val gate = ReplyGate({}, 100, 200, 20); yes(gate.requestCancel()); gate.finish()
+            yes(runCatching { gate.await() }.exceptionOrNull() is ReplyTimeout)
+        }
+        test("응답 콜백: 엔진 오류가 호출자에게 전달된다") {
+            val gate = ReplyGate({}, 100, 200, 20); val e = IllegalArgumentException("engine"); gate.finish(e)
+            yes(runCatching { gate.await() }.exceptionOrNull() === e)
+        }
+        test("모델 다운로드: 지문 없는 파일은 열지 않는다") {
+            val data = byteArrayOf(1, 2, 3); val srv = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+            srv.createContext("/file") { x -> x.sendResponseHeaders(200, data.size.toLong()); x.responseBody.use { it.write(data) } }; srv.start()
+            try { val x = App(dir(), model = false); x.j.fetchModel(1L shl 40, Fetch("http://127.0.0.1:${srv.address.port}/file", false)); x.j.settle(); eq(x.state.getString("status"), "none"); eq(x.brain.opened.size, 0) } finally { srv.stop(0) }
+        }
+        test("모델 다운로드: 잘못된 이어받기 범위 차단") {
+            val srv = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+            srv.createContext("/file") { x -> x.responseHeaders.add("Content-Range", "bytes 0-1/4"); x.sendResponseHeaders(206, 2); x.responseBody.use { it.write(byteArrayOf(1, 2)) } }; srv.start()
+            try { val part = File(dir(), "p").apply { writeBytes(byteArrayOf(8,9)) }; val f = Fetch("http://127.0.0.1:${srv.address.port}/file", false); yes(runCatching { f.run(part, {}, {_,_->}, {}, {false}, {}) }.isFailure); yes(part.readBytes().contentEquals(byteArrayOf(8,9))) } finally { srv.stop(0) }
+        }
+        test("모델 다운로드: 빈 응답을 끝없이 반복하지 않는다") {
+            val count = java.util.concurrent.atomic.AtomicInteger(); val srv = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+            srv.createContext("/file") { x -> count.incrementAndGet(); x.responseHeaders.add("X-Linked-Size", "4"); x.sendResponseHeaders(200, 0); x.close() }; srv.start()
+            try { val f = Fetch("http://127.0.0.1:${srv.address.port}/file", false); yes(runCatching { f.run(File(dir(), "p"), {}, {_,_->}, {}, {false}, {}) }.isFailure); eq(count.get(), 7) } finally { srv.stop(0) }
+        }
         test("방: 자료는 방 번호가 맞을 때만 찾는다") { val x = App(dir()); val id = x.j.addDoc("본딩.txt", "하이브리드 본딩은 구리 패드를 직접 붙여 범프 없이 적층하는 기술이다.")!!; x.j.moveDoc(id, 3); x.j.setRoom(3); x.ask("하이브리드 본딩이 뭐야?"); yes("(본딩.txt)" in x.brain.prompts.last(), "방 3에서 자료를 못 찾음"); x.j.setRoom(5); x.ask("하이브리드 본딩이 뭐야?"); yes("(본딩.txt)" !in x.brain.prompts.last(), "방 5에서 방 3 자료가 나옴") }
         test("방: 옛 자료는 총사령관(0)에서만 찾는다") { val x = App(dir()); x.j.addDoc("본딩.txt", "하이브리드 본딩은 구리 패드를 직접 붙여 범프 없이 적층하는 기술이다."); x.j.setRoom(0); x.ask("하이브리드 본딩이 뭐야?"); yes("(본딩.txt)" in x.brain.prompts.last(), "방 0에서 옛 자료를 못 찾음"); x.j.setRoom(4); x.ask("하이브리드 본딩이 뭐야?"); yes("(본딩.txt)" !in x.brain.prompts.last(), "방 4에 옛 자료가 나옴") }
         test("방: 방 번호는 저장 후에도 남는다") { val s = Store(dir()); s.saveDoc(Doc("abc-1", "a.txt", 1L, listOf("글"), emptyList(), 0, false, 7)); eq(s.loadDocs().first().room, 7) }

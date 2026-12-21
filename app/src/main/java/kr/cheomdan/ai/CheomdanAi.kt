@@ -182,15 +182,24 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     }
 
     /** 버튼 하나로: 두뇌를 받아서, 맞는지 확인하고, 연결까지. 멈추거나 끊기면 다음에 이어서 받는다. */
-    fun fetchModel(free: Long, fetch: Fetch = Fetch(BRAIN_URL)) {
+    fun fetchModel(free: Long) = fetchModel(free, Fetch(BRAIN_URL), BRAIN_SHA256, BRAIN_SIZE)
+
+    internal fun fetchModel(free: Long, fetch: Fetch, expectedSha: String? = null, expectedSize: Long? = null) {
         if (busy) { toast("지금 하는 일이 끝난 뒤에 해 주세요."); return }
         val need = BRAIN_SIZE - part.length() + 500_000_000L
         if (free < need) { toast("저장 공간이 모자랍니다. ${(need - free) / 1_000_000_000 + 1}GB쯤 비워 주세요."); return }
         cancelled = false; fetchText = "받는 곳에 연결하는 중"; log("시작 ${part.length() / 1_000_000}MB부터, 빈 공간 ${free / 1_000_000}MB"); set("fetching", partPercent().toString())
         ai.execute {
             try {
-                var sha: String? = null; var t0 = System.nanoTime(); var b0 = part.length()
-                val done = fetch.run(part, { i -> if (i.sha256 != null) sha = i.sha256; save { put("partTotal", i.total) } },
+                var sha: String? = expectedSha; var t0 = System.nanoTime(); var b0 = part.length()
+                val done = fetch.run(part, { i ->
+                    if (expectedSha != null) {
+                        check((expectedSize == null || i.total == expectedSize) && (i.sha256 == null || i.sha256 == expectedSha)) { "공식 모델의 크기 또는 확인값이 다릅니다." }
+                    } else if (i.sha256 != null) {
+                        check(sha == null || sha == i.sha256) { "이어받는 파일의 확인값이 바뀌었습니다." }; sha = i.sha256
+                    }
+                    save { put("partTotal", i.total) }
+                },
                     { sum, total ->
                         val dt = (System.nanoTime() - t0) / 1_000_000
                         if (dt >= 700 || sum == total) {
@@ -200,7 +209,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
                     }, { t -> log("${part.length() / 1_000_000}MB · $t"); if (t != "받는 중") { fetchText = t; set("fetching", partPercent().toString()) } }, { cancelled })
                 if (!done) { set(if (brain.ready) "ready" else "none"); toast("받기를 멈췄습니다. 다시 누르면 이어서 받습니다."); return@execute }
                 set("opening", "받은 두뇌를 확인하는 중")
-                if (sha != null && Fetch.sha256(part) != sha) { part.delete(); log("확인값이 다름"); error("받은 파일이 손상됐습니다. 다시 눌러 받아 주세요.") }
+                if (sha == null || Fetch.sha256(part) != sha) { part.delete(); log("확인값이 다름"); error("받은 파일이 손상됐습니다. 다시 눌러 받아 주세요.") }
                 incoming.delete(); check(part.renameTo(incoming)) { "모델을 저장하지 못했습니다." }
                 install(BRAIN_NAME)
             } catch (t: java.io.IOException) { log("포기: $t"); recover(IllegalStateException("인터넷이 끊겼습니다. 와이파이를 확인하고 다시 누르면 이어서 받습니다. (${t.message?.take(80)})")) }
@@ -325,7 +334,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
                     } else liveKey = null
                 }
             }
-            if (status == "answering") status = "ready"
+            if (status == "answering") { status = if (brain.ready) "ready" else "failed"; if (!brain.ready) detail = "두뇌가 응답하지 않습니다. 앱을 완전히 종료한 후 다시 열어 주세요." }
             refresh()
             if (error != null) toast("답하지 못했습니다. $error")
             else if (shown.isEmpty() && !cancelled) toast("두뇌가 빈 답을 냈습니다. 다시 물어봐 주세요.")
@@ -648,7 +657,9 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     companion object { val ROOM_NAMES = listOf("총사령관", "보안", "프로그램", "반도체", "양자", "영상", "디자인", "음악", "블록체인", "AI·알고리즘", "데이터·자료", "기술 연구")
         const val CONTEXT = 4096; const val SMALL_CONTEXT = 1280
         const val BRAIN_NAME = "gemma-4-E2B-it.litertlm"
-        const val BRAIN_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm"
-        const val BRAIN_SIZE = 2_600_000_000L
+        // Pinned upstream revision and Git LFS SHA-256, verified against the model repository API.
+        const val BRAIN_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm"
+        const val BRAIN_SIZE = 2_481_831_936L
+        const val BRAIN_SHA256 = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
     }
 }

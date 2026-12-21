@@ -27,10 +27,16 @@ class Fetch(private val address: String, private val https: Boolean = true) {
             c.getHeaderField("X-Linked-Etag")?.trim('"')?.lowercase()?.takeIf { it.matches(Regex("[0-9a-f]{64}")) }?.let { sha = it }
             if (code in 300..399) { url = URL(url, c.getHeaderField("Location") ?: throw IOException("받는 주소가 바뀌었습니다.")); c.disconnect(); return@repeat }
             if (code != 200 && code != 206) { c.disconnect(); throw IOException("받는 곳에서 거절했습니다($code).") }
-            val total = when {
-                code == 206 -> c.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: size
-                else -> c.contentLengthLong
-            }
+            val total = if (code == 206) {
+                val range = Regex("bytes ([0-9]+)-([0-9]+)/([0-9]+)").matchEntire(c.getHeaderField("Content-Range").orEmpty())
+                val first = range?.groupValues?.get(1)?.toLongOrNull()
+                val last = range?.groupValues?.get(2)?.toLongOrNull()
+                val full = range?.groupValues?.get(3)?.toLongOrNull()
+                if (first == null || last == null || full == null || first != start || last < first || last >= full || (size > 0 && size != full) || (c.contentLengthLong >= 0 && c.contentLengthLong != last - first + 1)) {
+                    c.disconnect(); throw IOException("이어받기 범위가 맞지 않습니다.")
+                }
+                full
+            } else c.contentLengthLong
             return c to Info(if (total > 0) total else size, sha)
         }
         throw IOException("받는 주소를 찾지 못했습니다.")
@@ -56,13 +62,14 @@ class Fetch(private val address: String, private val https: Boolean = true) {
                         while (true) {
                             if (stopped()) return false
                             val n = i.read(buf); if (n < 0) break
+                            if (n.toLong() > info.total - sum) throw IOException("파일 크기가 맞지 않습니다.")
                             o.write(buf, 0, n); sum += n; onProgress(sum, info.total)
                         }
                         o.fd.sync()
                     } }
                     if (part.length() == info.total) return true
                     if (part.length() > info.total) { part.delete(); throw IOException("받은 파일이 맞지 않습니다.") }
-                    say("끊김: 받는 도중 연결이 닫힘")
+                    throw IOException("받는 도중 연결이 닫힘")
                 } finally { c.disconnect() }
             } catch (e: IOException) {
                 if (stopped()) return false
