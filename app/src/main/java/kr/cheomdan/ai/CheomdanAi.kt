@@ -39,6 +39,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     @Volatile private var status = "none" // asleep none fetching copying opening ready answering studying failed
     @Volatile private var detail = ""
     @Volatile private var cancelled = false
+    @Volatile private var toolUsesBrain = false
     @Volatile private var pauseStudy = false
     @Volatile private var onGpu = false
     @Volatile private var gpuProven = false
@@ -263,29 +264,52 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
 
     fun documentList(): String = synchronized(lock) { DocumentTools.list(docs, currentRoom()) }
     fun documentRead(selector: String): String = synchronized(lock) { DocumentTools.read(docs, currentRoom(), selector) }
+    fun documentAnalysis(spec: String): String = synchronized(lock) { FileAnalysis.analyze(docs, currentRoom(), spec) }
+
+    fun collaborate(text: String, task: String): Boolean {
+        if (currentRoom() != 0) { toast("총사령관 분야에서 협업을 시작해 주세요."); return false }
+        var step = 0
+        return runTool(text, {
+            CollaborationTools.run(task, generate = { system, prompt, maxTokens ->
+                check(!cancelled && brain.ready) { "두뇌가 준비되지 않았거나 작업이 중단되었습니다." }
+                check(Prompt.tokens(system) + Prompt.tokens(prompt) + maxTokens + 100 <= context) { "협업 문맥 한도를 초과했습니다." }
+                detail = "전문가 처리 중 ${++step}/12"; push()
+                brain.start(system, emptyList())
+                val raw = StringBuilder(); var overflow = false
+                if (!cancelled) generate(prompt, maxTokens) { piece ->
+                    if (cancelled || overflow || raw.length + piece.length > 8192) { overflow = !cancelled; brain.cancel() } else raw.append(piece)
+                }
+                check(!overflow) { "협업 응답 크기 한도를 초과했습니다." }
+                check(!cancelled) { "협업이 중단되었습니다." }
+                Prompt.visible(raw.toString()).trim()
+            }, cancelled = { cancelled })
+        }, usesBrain = true, keepCancelledResult = true)
+    }
 
     /** Only the native user-command dispatcher calls this. The model is never allowed to execute a tool. */
-    fun runTool(text: String, operation: () -> String, after: (() -> Unit)? = null): Boolean {
+    fun runTool(text: String, operation: () -> String, after: (() -> Unit)? = null, usesBrain: Boolean = false, keepCancelledResult: Boolean = false): Boolean {
         val q = text.trim()
         if (q.length !in 1..4000 || ToolCommand.parse(q) == null) { toast("올바른 도구 명령을 입력해 주세요."); return false }
         val id: String; val previous: String; val previousDetail: String
         synchronized(lock) {
             if (busy || status == "asleep") { toast("지금 작업 중입니다. 끝난 뒤 다시 보내 주세요."); return false }
+            if (usesBrain && currentRoom() != 0) { toast("총사령관 분야에서 협업을 시작해 주세요."); return false }
+            if (usesBrain && (status != "ready" || !brain.ready)) { toast("두뇌 연결 후 실행해 주세요."); return false }
             previous = status; previousDetail = detail
             id = chatId
             val next = messages + Msg("user", q, System.currentTimeMillis())
             try { store.saveChat(id, next, currentRoom()) } catch (e: Exception) { toast(say(e)); return false }
-            messages = next; cancelled = false; liveKey = null; status = "tooling"; detail = "도구 작업"
+            messages = next; cancelled = false; liveKey = null; toolUsesBrain = usesBrain; status = "tooling"; detail = "도구 작업"
         }
         refresh()
         ai.execute {
             var ok = false
             val outcome = try {
                 if (cancelled) "도구 실행을 취소했습니다." else operation().also { ok = true }
-            } catch (t: Exception) { "도구 실패: " + say(t) }
+            } catch (t: Throwable) { "도구 실패: " + say(t) }
             try {
                 synchronized(lock) {
-                    val out = if (cancelled) "결과 표시가 중단되었습니다. 이미 처리된 변경은 자동으로 되돌리지 않습니다. 상태를 확인하세요." else outcome.take(12000).ifBlank { "도구가 결과를 반환하지 않았습니다." }
+                    val out = if (cancelled && !keepCancelledResult) "결과 표시가 중단되었습니다. 이미 처리된 변경은 자동으로 되돌리지 않습니다. 상태를 확인하세요." else outcome.take(12000).ifBlank { "도구가 결과를 반환하지 않았습니다." }
                     if (chatId == id && messages.lastOrNull()?.role == "user" && messages.lastOrNull()?.text == q) {
                         val next = messages + Msg("assistant", out, System.currentTimeMillis(), stopped = cancelled)
                         store.saveChat(id, next, currentRoom()); messages = next
@@ -293,7 +317,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
                 }
             } catch (t: Exception) { toast(say(t)); ok = false }
             finally {
-                synchronized(lock) { if (status == "tooling") { status = previous; detail = previousDetail } }
+                synchronized(lock) { toolUsesBrain = false; if (status == "tooling") { status = if (usesBrain && !brain.ready) "failed" else previous; detail = if (status == "failed" && usesBrain) "두뇌 응답 오류. 앱을 다시 열어 주세요." else previousDetail } }
                 refresh()
             }
             if (ok && !cancelled) after?.let { runCatching(it).onFailure { e -> toast(say(e)) } }
@@ -360,7 +384,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
                     // Only an explicit follow-up may quote a previous tool result. Never treat it as model instructions.
                     val pastTool = all.getOrNull(all.size - 3)?.takeIf { it.role == "user" }?.let { ToolCommand.parse(it.text) }
                     val lastResult = all.getOrNull(all.size - 2)?.takeIf { it.role == "assistant" && !it.stopped }
-                    val wantsToolResult = q.contains("직전 도구 결과") || (pastTool?.kind == ToolCommand.Kind.SEARCH && q.contains("검색 결과"))
+                    val wantsToolResult = q.contains("직전 도구 결과") || (pastTool?.kind in setOf(ToolCommand.Kind.SEARCH, ToolCommand.Kind.ACADEMIC_SEARCH) && q.contains("검색 결과"))
                     val toolResult = if (wantsToolResult && pastTool != null && lastResult != null && room > 100)
                         Prompt.cut(lastResult.text, minOf(800, room - 70)) else null
                     val refRoom = room - (toolResult?.let { Prompt.tokens(it) + 45 } ?: 0)
@@ -432,7 +456,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
 
     fun diagnosis() = "상태 $status · $detail\n두뇌 ${settings.optString("model")} · 크기 ${model.length()} · GPU $onGpu · GPU제외 ${settings.optBoolean("gpuBad")} · 창 $context\n속도 $speed\n열기 오류 $openError\n받기 ${part.length() / 1_000_000}MB · $fetchText\n${fetchLog.joinToString("\n")}\n기억 ${memories.size} 자료 ${docs.size}"
 
-    fun stop() { cancelled = true; pauseStudy = true; if (status != "tooling") brain.cancel() }
+    fun stop() { cancelled = true; pauseStudy = true; if (status != "tooling" || toolUsesBrain) brain.cancel() }
 
     /** 적으면 전부, 많으면 고쳐 준 것·관련 있는 것·최근 것 순서로 고른다. */
     internal fun pickMemories(q: String, max: Int): List<Memory> {

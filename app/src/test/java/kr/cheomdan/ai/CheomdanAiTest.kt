@@ -39,6 +39,47 @@ object CheomdanAiTest {
     }
 
     @JvmStatic fun main(a: Array<String>) {
+        test("5개 신규 도구 명령 정확히 분리하고 일반 대화는 실행하지 않음") {
+            eq(ToolCommand.parse("/파일분석 test.txt | 연구")?.kind,ToolCommand.Kind.FILE_ANALYSIS)
+            eq(ToolCommand.parse("/스크립트 repeat 3 { print 2 }")?.kind,ToolCommand.Kind.SCRIPT)
+            eq(ToolCommand.parse("/논문검색 quantum")?.kind,ToolCommand.Kind.ACADEMIC_SEARCH)
+            eq(ToolCommand.parse("/협업 기술 검토")?.kind,ToolCommand.Kind.COLLABORATE)
+            eq(ToolCommand.parse("/음성점검")?.kind,ToolCommand.Kind.VOICE_CHECK)
+            eq(ToolCommand.parse("일반 대화에서 전문가를 설명해줘"),null)
+            eq(ToolCommand.parse("/협업")?.kind,ToolCommand.Kind.INVALID)
+        }
+        test("협업은 명시적 요청 시 단일 두뇌에 12회 실제 호출, 다른 방 자료 공유 금지") {
+            val x=App(dir()); x.j.setRoom(1); x.j.addDoc("개인.txt","다른 방 개인자료 비밀")
+            x.ask("비밀 대화"); x.j.setRoom(0)
+            val before=x.brain.prompts.size; x.brain.script={listOf("검토 의견입니다.")}
+            yes(x.j.collaborate("/협업 저전력 기술 검토","저전력 기술 검토")); x.j.settle()
+            eq(x.brain.prompts.size-before,12); yes(x.msgs.last().getString("text").contains("12/12"))
+            yes(x.brain.prompts.takeLast(12).none{it.contains("다른 방 개인자료")||it.contains("비밀 대화")})
+            yes(x.brain.histories.takeLast(12).all{it.isEmpty()}); eq(x.state.optString("status"),"ready")
+        }
+        test("다른 분야 또는 모델 없는 상태의 협업 요청 거부") {
+            val x=App(dir(),model=false); yes(!x.j.collaborate("/협업 기술","기술"))
+            val y=App(dir()); y.j.setRoom(3); yes(!y.j.collaborate("/협업 기술","기술")); eq(y.brain.prompts.size,0)
+        }
+        test("협업 도중 정지 시 추가 호출 중단 및 부분 결과 저장") {
+            val x=App(dir()); x.brain.delay=30; x.brain.script={List(20){"의견 "}}
+            yes(x.j.collaborate("/협업 기술 검토","기술 검토"))
+            val until=System.currentTimeMillis()+3000; while(x.brain.prompts.isEmpty() && System.currentTimeMillis()<until) Thread.sleep(10)
+            x.j.stop(); x.j.settle(); yes(x.brain.prompts.size<12)
+            yes(x.msgs.last().getString("text").contains("미완료")||x.msgs.last().getString("text").contains("취소"))
+            eq(x.state.optString("status"),"ready")
+        }
+        test("스크립트 실행 결과를 두뇌 없이 실제 대화에 저장") {
+            val x=App(dir(),model=false); yes(x.j.runTool("/스크립트 repeat 3 { print 5 }",{ScriptTools.run("repeat 3 { print 5 }")})); x.j.settle()
+            yes(x.msgs.last().getString("text").contains("실행 완료")); yes(x.msgs.last().getString("text").contains("5")); eq(x.brain.prompts.size,0)
+        }
+        test("로컬 파일 분석: 현재 분야 자료만, 모델 연결 없이 동작") {
+            val x=App(dir(),model=false); x.j.setRoom(1); x.j.addDoc("보고.txt","양자 연구 내용. 보안 연구 내용.")
+            yes(x.j.runTool("/파일분석 보고.txt | 연구",{x.j.documentAnalysis("보고.txt | 연구")})); x.j.settle()
+            yes(x.msgs.last().getString("text").contains("보고.txt")); x.j.setRoom(2)
+            yes(!x.j.documentAnalysis("보고.txt | 연구").contains("양자 연구 내용"))
+        }
+
         test("전문 분야별 대화 분리, 이전 대화 복원 및 재시작") {
             val x=App(dir()); x.ask("총사령관의 자료"); val central=x.state.getString("chat")
             x.j.setRoom(1); eq(x.msgs.size,0); x.ask("보안 연구"); val security=x.state.getString("chat")
@@ -371,7 +412,7 @@ object CheomdanAiTest {
         }
         test("못 하는 일을 안다고 하지 않게") { val x = App(dir()); x.ask("안녕"); yes("인터넷 검색" in x.brain.systems.last() && "할 수 없다" in x.brain.systems.last()) }
         test("말 잇기: 쉬어도 앞말이 남고 겹치지 않는다") {
-            val d = Dictation(); d.partial("오늘"); d.partial("오늘 날씨가"); eq(d.text, "오늘 날씨가"); d.commit("오늘 날씨가 좋다"); d.partial("그래서"); eq(d.text, "오늘 날씨가 좋다 그래서"); d.commit(""); eq(d.text, "오늘 날씨가 좋다 그래서"); d.commit(""); d.partial(" "); eq(d.text, "오늘 날씨가 좋다 그래서")
+            val d = Dictation(cumulativeResults = true); d.partial("오늘"); d.partial("오늘 날씨가"); eq(d.text, "오늘 날씨가"); d.commit("오늘 날씨가 좋다"); d.partial("그래서"); eq(d.text, "오늘 날씨가 좋다 그래서"); d.commit(""); eq(d.text, "오늘 날씨가 좋다 그래서"); d.commit(""); d.partial(" "); eq(d.text, "오늘 날씨가 좋다 그래서")
             d.partial("오늘 날씨가 좋다 그래서 산책을"); eq(d.text, "오늘 날씨가 좋다 그래서 산책을"); d.commit("오늘 날씨가 좋다 그래서 산책을 갔다"); eq(d.text, "오늘 날씨가 좋다 그래서 산책을 갔다")
         }
         test("공부한 것이 없으면 쉬운 말로 안내") { val x = App(dir()); x.ask("오늘 새로 공부한 보안 소식을 알려 줘. 내가 조심할 것만 골라 줘."); yes("지금 공부하기" in x.msgs[1].getString("text")); eq(x.brain.prompts.size, 0); eq(x.state.getString("status"), "ready"); x.ask("안녕"); eq(x.msgs.size, 4) }

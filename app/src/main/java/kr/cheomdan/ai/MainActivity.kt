@@ -130,10 +130,11 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
         if (code == NOTIFY) { Home.io.execute { ReminderJob.schedule(this) }; toast(if (ReminderJob.notificationsAllowed(this)) "알림 권한이 허용되었습니다." else "알림이 꺼져 있습니다. 예약 목록에서 확인하세요."); return }
         if (code != MIC) return
-        if (r.firstOrNull() == PackageManager.PERMISSION_GRANTED) voice.listen()
+        if (r.firstOrNull() == PackageManager.PERMISSION_GRANTED) show(JSONObject().put("type", "listenEnd").put("text", "마이크가 허용되었습니다. 듣기를 시작하려면 마이크를 다시 눌러 주세요."))
         else show(JSONObject().put("type", "listenEnd").put("text", "마이크를 허용해야 말로 할 수 있습니다. 키보드의 마이크를 쓰셔도 됩니다."))
     }
-    override fun onResume() { super.onResume(); Home.io.execute { ReminderJob.schedule(this) } }
+    override fun onResume() { super.onResume(); voice.enter(); Home.io.execute { ReminderJob.schedule(this) } }
+    override fun onPause() { voice.leave(); super.onPause() }
     override fun onStop() { voice.leave(); super.onStop() }
     override fun onDestroy() { shareDialog?.dismiss(); commandDialog?.dismiss(); closePort(); bridgeThread.quitSafely(); voice.close(); if (Home.screen === this) Home.screen = null; super.onDestroy() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); shared(i) }
@@ -218,6 +219,17 @@ class MainActivity : Activity() {
             ToolCommand.Kind.FILE_PICK -> run({ "파일 선택 요청입니다. 선택 후 저장된 파일은 /파일목록에서 확인하세요." }, { pick(DOC) })
             ToolCommand.Kind.FILE_LIST -> run({ j.documentList() })
             ToolCommand.Kind.FILE_READ -> run({ j.documentRead(a) })
+            ToolCommand.Kind.FILE_ANALYSIS -> run({ j.documentAnalysis(a) })
+            ToolCommand.Kind.SCRIPT -> run({ ScriptTools.run(a) })
+            ToolCommand.Kind.ACADEMIC_SEARCH -> {
+                if (a.length > AcademicSearch.MAX_QUERY_CHARS) { run({ "검색어는 160자까지 입력하세요." }); return }
+                confirmTool("논문 검색", "Crossref 학술 서지정보 검색에 다음 검색어만 전송합니다. 전문 또는 최신성을 보장하지 않습니다.\n\n$a") { run({ AcademicSearch.search(a) }) }
+            }
+            ToolCommand.Kind.COLLABORATE -> {
+                if (j.currentRoom() != 0 || j.state().optString("status") != "ready") { run({ "총사령관 분야에서 두뇌를 연결한 후 /협업 을 실행하세요." }); return }
+                confirmTool("전문가 협업", "같은 로컬 모델이 11개 분야 의견과 총사령관 종합을 순차 생성합니다. 시간이 걸릴 수 있습니다. 외부 검색·파일 전송·실행은 하지 않습니다.") { Home.io.execute { j.collaborate(text,a) } }
+            }
+            ToolCommand.Kind.VOICE_CHECK -> runOnUiThread { val report = voice.diagnostics(); Home.io.execute { j.runTool(text, { report }) } }
             ToolCommand.Kind.PROGRAM -> run({ ProgramTools.run(a) })
             ToolCommand.Kind.SEARCH -> {
                 if (a.length > 160) { run({ "검색어는 160자까지 입력하세요." }); return }
