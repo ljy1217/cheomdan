@@ -1,0 +1,4 @@
+import com.android.tools.smali.dexlib2.*;import com.android.tools.smali.dexlib2.iface.*;import com.android.tools.smali.dexlib2.writer.pool.*;import com.android.tools.smali.dexlib2.writer.io.*;import java.nio.file.*;import java.util.*;
+public class Slim{public static void main(String[] a)throws Exception{var keep=new HashSet<String>();for(var l:Files.readAllLines(Path.of(a[0])))if(!l.startsWith("kr/cheomdan/"))keep.add("L"+l+";");int n=1;var done=new HashSet<String>();
+ for(int i=2;i<a.length;i++){var p=new DexPool(Opcodes.forApi(29));int c=0;for(ClassDef d:DexFileFactory.loadDexFile(a[i],Opcodes.forApi(29)).getClasses())if(keep.contains(d.getType())&&done.add(d.getType())){p.internClass(d);c++;}if(c>0){p.writeTo(new FileDataStore(new java.io.File(a[1]+"/engine"+(n++)+".dex")));System.out.println(a[i]+" "+c);}}
+ keep.removeAll(done);System.out.println("빠진 것 "+keep.size());}}

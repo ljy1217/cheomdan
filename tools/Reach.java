@@ -1,0 +1,5 @@
+import java.util.*;import java.util.zip.*;import org.objectweb.asm.*;import org.objectweb.asm.commons.*;
+public class Reach{public static void main(String[] a)throws Exception{Map<String,byte[]> m=new HashMap<>();for(int i=1;i<a.length;i++)try(var z=new ZipFile(a[i])){for(var e:Collections.list(z.entries()))if(e.getName().endsWith(".class"))m.putIfAbsent(e.getName().replace(".class",""),z.getInputStream(e).readAllBytes());}
+ var q=new ArrayDeque<String>();for(var k:m.keySet())if(k.startsWith("kr/cheomdan/ai/")||k.startsWith("com/google/ai/edge/litertlm/")||k.startsWith("kotlin/")||k.startsWith("kotlinx/coroutines/")||k.startsWith("com/google/gson/"))q.add(k);var seen=new TreeSet<String>(q);
+ while(!q.isEmpty()){var b=m.get(q.poll());new ClassReader(b).accept(new ClassRemapper(new ClassWriter(0),new Remapper(){public String map(String n){if(m.containsKey(n)&&seen.add(n))q.add(n);return n;}}),0);}
+ try(var w=new java.io.PrintWriter(a[0])){seen.forEach(w::println);}System.out.println(seen.size()+" / "+m.size());}}

@@ -1,0 +1,353 @@
+{
+  "source_archive_sha256": "8519fdefca0c1f677d385a3d1f9e05ac8622bf4dccf25a07e5cfc6461d9e1eb6",
+  "source_files": [
+    {
+      "source": "build.gradle.kts",
+      "destination": "build.gradle.kts",
+      "source_sha256": "8f127a37de355169c22fba90d0ff2e611665faf8fa1847da595343b38ff57bda",
+      "destination_sha256": "8f127a37de355169c22fba90d0ff2e611665faf8fa1847da595343b38ff57bda",
+      "mode": "unchanged"
+    },
+    {
+      "source": "settings.gradle.kts",
+      "destination": "settings.gradle.kts",
+      "source_sha256": "7235dd2758afa4064fd67f550c84801e8cec4fd6fec0bbae0127809266b693b3",
+      "destination_sha256": "4a3991d87c76f11c552f50b35abea0058e34278892162b84185c9487d9f6e3fe",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "gradlew",
+      "destination": "gradlew",
+      "source_sha256": "a3648413b47ef77af21d5ebc36c687c7d103aaef3e17f33de7d4f080a6f300a3",
+      "destination_sha256": "a3648413b47ef77af21d5ebc36c687c7d103aaef3e17f33de7d4f080a6f300a3",
+      "mode": "unchanged"
+    },
+    {
+      "source": "app/build.gradle.kts",
+      "destination": "app/build.gradle.kts",
+      "source_sha256": "0fd811c353c19bde16c02c895a699eaaa5e4985c327930cf2900b98912df1948",
+      "destination_sha256": "6cb947dd009ead8ebc5ce92ff76b5aa5043af050db8062bf848db9eb074a8683",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/test/java/kr/jaro/app/JaroTest.kt",
+      "destination": "app/src/test/java/kr/cheomdan/ai/CheomdanAiTest.kt",
+      "source_sha256": "9a8027aa6aec0217876f21a51c682032fe9def8033f2f40e9b4c6f5ebc54c7b6",
+      "destination_sha256": "708d01354f4b5ed1855c098a39940499e1fae61c8770f6e34b67e3a6b3654d2e",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Fetch.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/Fetch.kt",
+      "source_sha256": "5204f76929758bda900f108062ec3329ae902dab16f1445d56b907e853cee482",
+      "destination_sha256": "1afe6d1568266833cb0f3d5d9b8c1a8084ab4ac502b78fda6730c6744a68d426",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/MainActivity.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/MainActivity.kt",
+      "source_sha256": "fe030bf25177f5fdf4946cb0976dd6160b7d12f76859286019e4463465cb9801",
+      "destination_sha256": "99b60d5c3c2f774434ab9da07164b50c26011e5a651c09db8a8586d2c9cfcd33",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Keep.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/Keep.kt",
+      "source_sha256": "3abd0d17ba56a4caf54cc43b448581a985606d7f86dde934cb3e71fffe293a3c",
+      "destination_sha256": "3e4fab7a89fedcd333078f994e344a057e673ee686bf3bd108abb9f65fe6c269",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Brain.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/Brain.kt",
+      "source_sha256": "9544526543e37177b35f132d9fc3218f2a19b0c52160d60af1bb4439ce2c9185",
+      "destination_sha256": "8e3fbf70ee81341c64d5bca45294684626549b87218b15b4103b71916af7cc3c",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Feeds.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/Feeds.kt",
+      "source_sha256": "694e66b64fb6e89a51d0f133b9cbec98206de8a7172800bbef8edc0defe66b94",
+      "destination_sha256": "5de4771a2751049bc5c49a9b6b4a3e886593e38af6852b9453e6b11a6ee59d7d",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Dictation.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/Dictation.kt",
+      "source_sha256": "99090fa560106d11be08ccf1b01aaa37409dbd657d241c0cb0338d4c5b4f1d0c",
+      "destination_sha256": "513768738ecc92c497a4f1dc7c9e548245a41bc0729d5956e59998cbb55f294a",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Prompt.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/Prompt.kt",
+      "source_sha256": "e233b0ef2376d45954065f83020ebcd2914114cd1ef8229aa29e459f32b68b76",
+      "destination_sha256": "e8a72e7e5ae58634d2a5c73c589e58d15c34088589335bcf5d066c5edef02aa1",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Jaro.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/CheomdanAi.kt",
+      "source_sha256": "1779e73cc05b96313f0ba6956b303fba02675928d3f184d964d260e3980f9d49",
+      "destination_sha256": "f0d083ed2df02f217e1487f80fddcbe8fb55f42b8a9e6afadfcb7ba19bfd02df",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Store.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/Store.kt",
+      "source_sha256": "67b213078e9b80c732d3f5b4f6d7d1229d8297a63ffbf53d888bf69aca1e034c",
+      "destination_sha256": "637ef368daae3509e741080f33ac8c6e2b7fd1fdf946a8d6a4b513a175d76953",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Night.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/Night.kt",
+      "source_sha256": "f15dd2ebad5baef50d14720f13234b755d361b8060d1058370172469d737d63c",
+      "destination_sha256": "d671f36248b6930efc0fbcbfed0a6402b225bc44505a768a2e7c3d0fb6f1df5b",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Files.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/Files.kt",
+      "source_sha256": "bb7f3183d1c65e54ed6581ecdf26accae9608f7ddd0a64deae17c79640e4e851",
+      "destination_sha256": "e563c62b2a2b154e96e1ca63eb1b50bfd7db0625dc4a9fb4d6fbf6d10549d259",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Search.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/Search.kt",
+      "source_sha256": "837ec57dfbc508db11961c7cd570e83002fd73a5cdc0d4231355bd007508aada",
+      "destination_sha256": "b0c27f275a869fbe475f7f339bfe6080801c074b848b1adb753362f01dbac3e9",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/java/kr/jaro/app/Voice.kt",
+      "destination": "app/src/main/java/kr/cheomdan/ai/Voice.kt",
+      "source_sha256": "87d6f925ad52ff03a971da4821f54fd1f418809858ecd078386d258fdc3b5b31",
+      "destination_sha256": "bd5c22d000822c318f8c659f0340d7473c0629ebf161ba016195946afbe513dd",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/assets/ui.html",
+      "destination": "app/src/main/assets/ui.html",
+      "source_sha256": "9229f7ffb634c1e96d0bce22e7d68f53cbcae5e6cf99cc5d4dfc768a15a2eef1",
+      "destination_sha256": "a8c1f8e350d8d86158a13d5c5bfa01780c1ff19382f01a1f0b9b91c85b109448",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+      "destination": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+      "source_sha256": "ebe9315c3727181074d54bfc6ae2e3f33dd64e9a67fef7d458ef21956cab34e6",
+      "destination_sha256": "ebe9315c3727181074d54bfc6ae2e3f33dd64e9a67fef7d458ef21956cab34e6",
+      "mode": "unchanged"
+    },
+    {
+      "source": "app/src/main/res/values/values.xml",
+      "destination": "app/src/main/res/values/values.xml",
+      "source_sha256": "d5e0df6fa5c9263877cc5407a7bfd5cc1f44ca3ca2c98898571566ce5b473503",
+      "destination_sha256": "777ae3ee6e070820b5293aece6ede7fa717376774e2a813ac758f9c3b0b60d05",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "app/src/main/res/drawable/icon_front.xml",
+      "destination": "app/src/main/res/drawable/icon_front.xml",
+      "source_sha256": "2d4d0ca53eb36b4e586ef7555b3819841ce637287a46b3b9807a5f4c71015e50",
+      "destination_sha256": "2d4d0ca53eb36b4e586ef7555b3819841ce637287a46b3b9807a5f4c71015e50",
+      "mode": "unchanged"
+    },
+    {
+      "source": "app/src/main/AndroidManifest.xml",
+      "destination": "app/src/main/AndroidManifest.xml",
+      "source_sha256": "84d99f12cb9fb7a81a8547f010edee3b53842f1fad4e3ea2338fb556a613f38a",
+      "destination_sha256": "c4d927005264cbd8ba038723c6b1575690dd6f4adf35d2139f10cbcb8c2a8063",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "engine/extra.zip",
+      "destination": "engine/extra.zip",
+      "source_sha256": "7128a0ffbc46fd7a3143b0b67695dd5721ed40cb11522e3d4ccd86f5dc247ff9",
+      "destination_sha256": "7128a0ffbc46fd7a3143b0b67695dd5721ed40cb11522e3d4ccd86f5dc247ff9",
+      "mode": "unchanged"
+    },
+    {
+      "source": "engine/engine3.dex",
+      "destination": "engine/engine3.dex",
+      "source_sha256": "54021cf49812a29cca3f1c231b32ec8a23aac6fb5c074cad612fb24d8eacbf60",
+      "destination_sha256": "54021cf49812a29cca3f1c231b32ec8a23aac6fb5c074cad612fb24d8eacbf60",
+      "mode": "unchanged"
+    },
+    {
+      "source": "engine/liblitertlm_jni.so",
+      "destination": "engine/liblitertlm_jni.so.part00..03",
+      "source_sha256": "1b2a020e948136e5560703ab85600d0b6bc39e34223f6c0fa6fb30d454316bd5",
+      "mode": "lossless split"
+    },
+    {
+      "source": "engine/engine2.dex",
+      "destination": "engine/engine2.dex",
+      "source_sha256": "342e1202ebf2302009759da5be827513e4277a7ece91cfa6371483f5996189f0",
+      "destination_sha256": "342e1202ebf2302009759da5be827513e4277a7ece91cfa6371483f5996189f0",
+      "mode": "unchanged"
+    },
+    {
+      "source": "engine/engine1.dex",
+      "destination": "engine/engine1.dex",
+      "source_sha256": "3e06f1ce649a0ec86714837fb657c25d1c2717577bff9297dadfcd3fe0e6d02c",
+      "destination_sha256": "3e06f1ce649a0ec86714837fb657c25d1c2717577bff9297dadfcd3fe0e6d02c",
+      "mode": "unchanged"
+    },
+    {
+      "source": "README.md",
+      "destination": "README.md",
+      "source_sha256": "02f594ea5f39fa974441a2412468d966306157ec86ef6a050c56e3d85149f269",
+      "destination_sha256": "406f39425535417a39218f306e27fd8eeb76fb82aade73b372b7767f24b610bf",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": ".gitignore",
+      "destination": ".gitignore",
+      "source_sha256": "cee83a912e2881e8629f9bfb555ef3549c36b2ab2bcf0ac998411e4864d98970",
+      "destination_sha256": "c0259d270e880ed0d5741a61e4cf6cd4956c83bfd6f0b65f41c503303e374548",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "gradle.properties",
+      "destination": "gradle.properties",
+      "source_sha256": "496a6daf2ad5a72c1e8d5eaecb776cf2cd0e3879d039e92dd685e8717b41b6a8",
+      "destination_sha256": "496a6daf2ad5a72c1e8d5eaecb776cf2cd0e3879d039e92dd685e8717b41b6a8",
+      "mode": "unchanged"
+    },
+    {
+      "source": "gradle/wrapper/gradle-wrapper.jar",
+      "destination": "gradle/wrapper/gradle-wrapper.jar",
+      "source_sha256": "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17",
+      "destination_sha256": "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17",
+      "mode": "unchanged"
+    },
+    {
+      "source": "gradle/wrapper/gradle-wrapper.properties",
+      "destination": "gradle/wrapper/gradle-wrapper.properties",
+      "source_sha256": "3d91f0932da99885c41e9dc4e85c9f9a2d3bfef4f0ad87473014dc0827a94884",
+      "destination_sha256": "3d91f0932da99885c41e9dc4e85c9f9a2d3bfef4f0ad87473014dc0827a94884",
+      "mode": "unchanged"
+    },
+    {
+      "source": "gradlew.bat",
+      "destination": "gradlew.bat",
+      "source_sha256": "57931b17dd228e5c24dac90e815d0bf82477e831a4618dfab4136f5446b42a9f",
+      "destination_sha256": "57931b17dd228e5c24dac90e815d0bf82477e831a4618dfab4136f5446b42a9f",
+      "mode": "unchanged"
+    },
+    {
+      "source": "tools/LoadAll.java",
+      "destination": "tools/LoadAll.java",
+      "source_sha256": "76885b137a4a604aeff4cbeb4dc03c9fca9bee4f630e7bad686895f4b969e188",
+      "destination_sha256": "76885b137a4a604aeff4cbeb4dc03c9fca9bee4f630e7bad686895f4b969e188",
+      "mode": "unchanged"
+    },
+    {
+      "source": "tools/t.py",
+      "destination": "tools/t.py",
+      "source_sha256": "c5362a872467be978562c556535c7837d2d704d5ba6e0f18b78c8b68fcee9731",
+      "destination_sha256": "40acb66682bfa4e1b7aa6c8708076c6129465f29ff3c11271c8463e578ad4835",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "tools/s.xml",
+      "destination": "tools/s.xml",
+      "source_sha256": "2c9f21c8613097fcb38a47555065d81d3583d19bb9b4a0e84d1e336d0e3161c1",
+      "destination_sha256": "2c9f21c8613097fcb38a47555065d81d3583d19bb9b4a0e84d1e336d0e3161c1",
+      "mode": "unchanged"
+    },
+    {
+      "source": "tools/Slim.java",
+      "destination": "tools/Slim.java",
+      "source_sha256": "1a4912b591314e89caa8278a3897b745101c41a8c2360c2c713116799b4c4e50",
+      "destination_sha256": "8219333a21096582385677b3573b3e8494befbe2865df0f0ecd08801d8e46618",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "tools/preview.py",
+      "destination": "tools/preview.py",
+      "source_sha256": "184dd516ab7b13371eb896126fe29935bcbb654a559ccf917d33d384c96b3fce",
+      "destination_sha256": "b1a87a337d154dc45b087eddce6754d08dc5c3e25177c944820ade8563f5304e",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "tools/k.xml",
+      "destination": "tools/k.xml",
+      "source_sha256": "655e97d54f7731c139b79abc744efb011b18e069e877efeb1fe4ed755d9803dc",
+      "destination_sha256": "655e97d54f7731c139b79abc744efb011b18e069e877efeb1fe4ed755d9803dc",
+      "mode": "unchanged"
+    },
+    {
+      "source": "tools/t.sh",
+      "destination": "tools/t.sh",
+      "source_sha256": "20804b76c2ffdb0c334c9940d8d6ed0feee7105bb47da8d6dfd13b4e6abef42c",
+      "destination_sha256": "3264296516708ec99faaf700c7d19f33e57aefa3dfcda5d93e10cb38fc57ce9d",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "tools/Harness.kt",
+      "destination": "tools/Harness.kt",
+      "source_sha256": "37650d6fcb8b4e85d6ef17d4c4508d950ab766145f801f08158a9f52e47385b6",
+      "destination_sha256": "47ff2b9ebb6beeed790832964eac5db5a143a67ad5551bfaa30d4775b432559f",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "tools/Link.java",
+      "destination": "tools/Link.java",
+      "source_sha256": "69ad85302314d2d14e6c5f3212a19c8194cd9e46e79bab13ab5c82b50f19d986",
+      "destination_sha256": "69ad85302314d2d14e6c5f3212a19c8194cd9e46e79bab13ab5c82b50f19d986",
+      "mode": "unchanged"
+    },
+    {
+      "source": "tools/apk.sh",
+      "destination": "tools/apk.sh",
+      "source_sha256": "9a1f739fec27cb9df705ab3d4d5fc6a19515d55fa5cbd9b26e21ea32243bd136",
+      "destination_sha256": "38d997784a0dd2edf3d55430898861fafa34381f53f7f87b8b95ca94e8094601",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "tools/kc.sh",
+      "destination": "tools/kc.sh",
+      "source_sha256": "38db2940731e2683b13b2fdf4a3436d5cba0d803ab85e9d4a9e3b712cb8b9db3",
+      "destination_sha256": "60d8ce7b35cb3812c33de8839297682d1163169d5fe2a020e7887493f55c4a91",
+      "mode": "identity/path separation"
+    },
+    {
+      "source": "tools/Fix.java",
+      "destination": "tools/Fix.java",
+      "source_sha256": "5784108e05c6fd759ecd4afcc5ea41dc974a2f86205cfa1ce80e8464f45bfcfc",
+      "destination_sha256": "5784108e05c6fd759ecd4afcc5ea41dc974a2f86205cfa1ce80e8464f45bfcfc",
+      "mode": "unchanged"
+    },
+    {
+      "source": "tools/GenMod.java",
+      "destination": "tools/GenMod.java",
+      "source_sha256": "1f8a50934c2bea8fd3e6bd9fdf1f820c784b47b324345a216f4236e11017d96c",
+      "destination_sha256": "1f8a50934c2bea8fd3e6bd9fdf1f820c784b47b324345a216f4236e11017d96c",
+      "mode": "unchanged"
+    },
+    {
+      "source": "tools/AddC.java",
+      "destination": "tools/AddC.java",
+      "source_sha256": "1c7f327f50354aba4216d42812c21189c4921549d02e89df3a6704740f1dd673",
+      "destination_sha256": "1c7f327f50354aba4216d42812c21189c4921549d02e89df3a6704740f1dd673",
+      "mode": "unchanged"
+    },
+    {
+      "source": "tools/Reach.java",
+      "destination": "tools/Reach.java",
+      "source_sha256": "ab459271af157b21495a30c0814f14d0f7b14e0c1da4fa41be64cb1374afb72c",
+      "destination_sha256": "8b1e925e8d07ddecd4d228fbe0b1ff21c9f0002bbbfdcce84551a361ef733b3d",
+      "mode": "identity/path separation"
+    }
+  ],
+  "excluded": [
+    "original signing keystore",
+    "original signing password",
+    "original signed APK"
+  ],
+  "notes": "All source files retained; app identity and build paths separated. Binary SO split losslessly. No deployment."
+}

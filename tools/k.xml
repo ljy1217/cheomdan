@@ -1,0 +1,2 @@
+<rss><item><title>SolarWinds 제품 보안 업데이트 권고</title><link>https://knvd.krcert.or.kr/0</link><description>SolarWinds가 Web Help Desk의 취약점 CVE-2026-28333을 고친 새 버전을 발표했다.
+영향받는 버전은 2026.2 이하이며 최신 버전으로 올려야 한다.</description><pubDate>Mon, 14 Dec 2026 06:07:41 GMT</pubDate></item><item><title>리눅스 커널 업데이트 권고</title><link>https://knvd.krcert.or.kr/1</link><description>리눅스 커널에서 권한 상승 취약점 CVE-2026-31111이 발견되어 배포판별 업데이트가 나왔다.</description><pubDate>Mon, 14 Dec 2026 06:07:41 GMT</pubDate></item></rss>

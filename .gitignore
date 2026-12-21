@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+*.apk
+*.p12
+*.jks
+열쇠/
+
+password.txt
+*.keystore
+engine/liblitertlm_jni.so
