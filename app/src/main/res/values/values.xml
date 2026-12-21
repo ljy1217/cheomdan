@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">첨단 AI</string>
     <string name="share_label">첨단 AI에게 공부시키기</string>
-    <color name="icon_back">#1F5A3C</color>
+    <color name="icon_back">#14243D</color>
     <style name="CheomdanAi" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>

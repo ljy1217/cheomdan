@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#F4F6F2" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M36,38 L72,38 M54,38 C54,54 46,65 35,71 M54,47 C56,58 63,66 73,71" />
-    <path android:fillColor="#F2B84B" android:pathData="M78,38 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Original Cheomdan AI monogram, distinct from JARO. -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M32,73 L51,35 L70,73" />
+    <path android:strokeColor="#D9B765" android:strokeWidth="6"
+        android:strokeLineCap="round" android:pathData="M42,58 L60,58" />
+    <path android:strokeColor="#D9B765" android:strokeWidth="6"
+        android:strokeLineCap="round" android:pathData="M79,51 L79,73" />
+    <path android:fillColor="#D9B765"
+        android:pathData="M79,36 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
 </vector>
