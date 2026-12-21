@@ -1,0 +1,23 @@
+name: Cheomdan AI core verification
+on:
+  push:
+    branches: ['development/cheomdan-ai-research-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch only the designated project commit
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "ljy1217/cheomdan"
+          git init .
+          git remote add origin "https://github.com/ljy1217/cheomdan.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Repeat pinned core compilation and tests
+        run: bash tools/check-core.sh

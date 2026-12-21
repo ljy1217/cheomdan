@@ -80,7 +80,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             .put("note", fetchText).put("part", if (part.exists()) partPercent() else -1L).put("setup", settings.optBoolean("setup")).put("chat", chatId).put("chats", store.chatList())
             .put("memories", JSONArray().apply { memories.reversed().forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("fix", it.fix)) } })
             .put("unknowns", JSONArray().apply { unknowns.reversed().forEach { put(it.text) } })
-            .put("dailyOn", settings.optBoolean("daily", false)).put("topics", JSONArray(topics())).put("report", daily.optJSONObject("report") ?: JSONObject.NULL).put("dailyLast", daily.optLong("last"))
+            .put("dailyOn", settings.optBoolean("daily", false)).put("topics", JSONArray(topics())).put("topicCatalog", JSONArray(Feeds.topics)).put("report", daily.optJSONObject("report") ?: JSONObject.NULL).put("dailyLast", daily.optLong("last"))
             .put("quiz", JSONArray().apply { for (i in maxOf(0, quiz.length() - 10) until quiz.length()) put(quiz.getJSONObject(i)) })
             .put("room", currentRoom()).put("roomNames", JSONArray(ROOM_NAMES))
             .put("docs", JSONArray().apply { docs.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("chars", it.chars).put("chunks", it.chunks.size).put("notes", it.notes.size).put("studied", it.studied).put("daily", it.daily).put("room", it.room)) } })
@@ -230,6 +230,13 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     fun currentRoom(): Int = settings.optInt("room", 0)
     /** 옛 자료(방 -1)는 총사령관(0)에서만 찾는다. */
     private fun inRoom(d: Doc, n: Int = currentRoom()) = d.room == n || (d.room < 0 && n == 0)
+    private fun inRoomChunk(d: Doc, chunk: Int, n: Int = currentRoom()) =
+        if (d.daily) d.chunks.getOrNull(chunk)?.let { Feeds.matchesRoom(it, n) } == true else inRoom(d, n)
+    private fun newsNotes(q: String, d: Doc): List<Note> {
+        val want = Feeds.requestedTopics(q)
+        return d.notes.filter { n -> inRoomChunk(d, n.chunk) &&
+            (want.isEmpty() || Feeds.topicOf(d.chunks[n.chunk]) in want) }
+    }
     fun setRoom(n: Int) = guard {
         require(n in ROOM_NAMES.indices) { "잘못된 전문 분야입니다." }
         check(status !in setOf("answering", "studying", "testing")) { "작업을 마치거나 멈춘 뒤 분야를 바꿔 주세요." }
@@ -259,7 +266,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             id = chatId; store.saveChat(id, messages)
         }
         Prompt.rememberRequest(q)?.let { addMemory(it) }
-        if (docId == null && status == "ready" && docs.none { it.daily && it.notes.isNotEmpty() } && Regex("(오늘|새로|최신|매일|요즘).{0,12}(소식|뉴스|공부한|배운)").containsMatchIn(q)) {
+        if (docId == null && status == "ready" && docs.none { it.daily && newsNotes(q, it).isNotEmpty() } && Regex("(오늘|새로|최신|매일|요즘).{0,12}(소식|뉴스|공부한|배운)").containsMatchIn(q)) {
             synchronized(lock) { messages = messages + Msg("assistant", "아직 공부한 새 소식이 없습니다. 왼쪽 위 ☰에서 '매일 공부'를 열고 '지금 공부하기'를 눌러 주세요. 몇 분 뒤에 다시 물어보시면 알려 드리겠습니다.", System.currentTimeMillis()); store.saveChat(id, messages) }
             refresh(); return@guard
         }
@@ -370,9 +377,8 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     private fun references(q: String, docId: String?, room: Int, all: List<Msg>): Pair<List<String>, List<Source>> {
         if (room < 80 || docs.isEmpty() || (docId == null && !settings.optBoolean("useDocs", true))) return emptyList<String>() to emptyList()
         // "오늘 보안 소식 알려줘"처럼 새로 배운 것을 물으면 가장 최근 매일 공부에서 꺼낸다.
-        if (docId == null && Regex("(소식|뉴스|최신|새로 (배운|공부)|공부한)").containsMatchIn(q)) docs.firstOrNull { it.daily && inRoom(it) }?.let { d ->
-            val want = Feeds.topics.filter { it in q || (it == "보안" && "해킹" in q) || (it == "프로그램" && "개발" in q) }
-            val use = d.notes.filter { n -> want.isEmpty() || want.any { d.chunks[n.chunk].startsWith("[$it]") } }
+        if (docId == null && Regex("(소식|뉴스|최신|새로 (배운|공부)|공부한)").containsMatchIn(q)) docs.firstOrNull { it.daily && newsNotes(q, it).isNotEmpty() }?.let { d ->
+            val use = newsNotes(q, d)
             val refs = ArrayList<String>(); val src = ArrayList<Source>(); var left = room
             for ((c, ns) in use.groupBy { it.chunk }) {
                 val t = "(${d.name}) " + d.chunks[c].lineSequence().take(2).joinToString(" ") + "\n" + ns.joinToString("\n") { "- " + it.text }; val cost = Prompt.tokens(t) + 6
@@ -382,7 +388,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             }
             if (refs.isNotEmpty()) return refs to src
         }
-        val allow: ((Int) -> Boolean)? = docId?.let { d -> { i: Int -> entries[i].doc.id == d } } ?: ({ i: Int -> inRoom(entries[i].doc) })
+        val allow: ((Int) -> Boolean)? = docId?.let { d -> { i: Int -> entries[i].doc.id == d } } ?: ({ i: Int -> inRoomChunk(entries[i].doc, entries[i].chunk) })
         var hits = index.search(q, 12, if (docId != null) 0.2 else 0.4, allow)
         // "그건 왜 그래?"처럼 짧은 이어묻기는 앞 질문까지 합쳐 찾는다.
         if (hits.isEmpty() && docId == null && Tokens.of(q, true).size < 6) {
@@ -527,7 +533,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
 
     // ───────── 매일 공부: 새 소식 받기 → 노트 → 보고
 
-    private fun topics(): List<String> = settings.optString("topics", Feeds.topics.joinToString(",")).split(",").filter { it in Feeds.topics }
+    private fun topics(): List<String> = Feeds.select(settings.optString("topics", Feeds.defaultTopics.joinToString(","))).ifEmpty { Feeds.defaultTopics }
 
     /** 밤에는 예약이, 낮에는 버튼이 부른다. 끝나면 [done]. */
     fun daily(manual: Boolean, minutes: Int = 60, web: (String) -> String = { Fetch.text(it) }, done: (Int) -> Unit = {}) {
@@ -539,7 +545,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             val end = System.currentTimeMillis() + minutes * 60_000L; var made = 0
             try {
                 if (!manual) { pauseStudy = false; cancelled = false; set("studying", "새 소식을 받는 중") }
-                val (doc, sources) = collect(web)
+                val (doc, sources) = collect(web, end)
                 val r = if (brain.ready && !pauseStudy) studyLoop(end) else 0 to 0
                 made = r.first
                 synchronized(lock) {
@@ -549,7 +555,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
                         .put("notes", JSONArray().apply { d?.notes?.forEach { n -> put(JSONObject().put("text", n.text).put("chunk", n.chunk).put("topic", d.chunks[n.chunk].substringAfter('[').substringBefore(']'))) } }))
                     store.saveDaily(daily)
                 }
-                if (manual && !pauseStudy) toast(if (doc == null) "새로 나온 소식이 없습니다." else "공부를 마쳤습니다. 새 소식 ${doc.chunks.size}개, 노트 ${r.first}개")
+                if (manual && !pauseStudy) toast(if (doc == null) { if (sources.objects().any { it.has("error") }) "새로 저장한 소식이 없습니다. 받지 못한 출처는 보고서에서 확인하세요." else "새로 나온 소식이 없습니다." } else "공부를 마쳤습니다. 새 소식 ${doc.chunks.size}개, 노트 ${r.first}개")
             } catch (t: Throwable) { if (manual) toast(say(t)) }
             if (status == "studying") set(if (brain.ready) "ready" else if (model.exists()) "failed" else "none") else push()
             done(made)
@@ -557,14 +563,17 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     }
 
     /** 처음 보는 글만, 주제마다 고르게 모아 오늘 자료 하나로 만든다. */
-    private fun collect(web: (String) -> String): Pair<Doc?, JSONArray> {
+    private fun collect(web: (String) -> String, end: Long): Pair<Doc?, JSONArray> {
         val seen = LinkedHashSet<String>(); synchronized(lock) { daily.optJSONArray("seen")?.let { a -> for (i in 0 until a.length()) seen += a.getString(i) } }
         val log = JSONArray(); val picked = ArrayList<FeedItem>(); val oldest = LocalDate.parse(today()).minusDays(14); val want = synchronized(lock) { topics() }
         for (s in Feeds.sources.filter { it.topic in want }) {
-            if (pauseStudy) break
+            if (pauseStudy || System.currentTimeMillis() >= end) break
             try {
                 val all = Feeds.parse(s, web(s.url)); check(all.isNotEmpty()) { "읽을 글이 없음" }
-                val fresh = all.filter { it.link !in seen && (it.date == null || it.date >= oldest) }.sortedByDescending { it.date ?: LocalDate.MIN }.take(3)
+                val fresh = all.filter { it.link !in seen && "${it.topic}|${it.link}" !in seen &&
+                    (it.date == null || it.date in oldest..LocalDate.parse(today())) }
+                    .distinctBy { it.link }.sortedByDescending { it.date ?: LocalDate.MIN }.take(3)
+                fresh.forEach { seen += "${it.topic}|${it.link}" }
                 picked += fresh; log.put(JSONObject().put("name", s.name).put("topic", s.topic).put("count", fresh.size))
             } catch (t: Throwable) { log.put(JSONObject().put("name", s.name).put("topic", s.topic).put("error", (t.message ?: t.javaClass.simpleName).take(60))) }
         }
@@ -578,7 +587,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             // 석 달이 지난 소식은 지운다. 직접 넣은 자료는 건드리지 않는다.
             docs.filter { it.daily }.drop(90).forEach { o -> store.deleteDoc(o.id); docs = docs.filterNot { it.id == o.id } }
             reindex()
-            daily.put("seen", JSONArray((seen + picked.map { it.link }).toList().takeLast(1500))); store.saveDaily(daily)
+            daily.put("seen", JSONArray(seen.toList().takeLast(1500))); store.saveDaily(daily)
             d to log
         }
     }
@@ -629,7 +638,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             "useDocs" -> save { put("useDocs", value == "true") }
             "aloud" -> save { put("aloud", value == "true") }
             "daily" -> save { put("daily", value == "true") }
-            "topics" -> { require(value.split(",").any { it in Feeds.topics }) { "주제는 하나 이상 골라 주세요." }; save { put("topics", value) } }
+            "topics" -> { val valid = Feeds.select(value); require(valid.isNotEmpty()) { "주제는 하나 이상 골라 주세요." }; save { put("topics", valid.joinToString(",")) } }
             "setup" -> save { put("setup", true) }
             "backend" -> { check(!busy) { "지금 하는 일이 끝난 뒤에 바꿔 주세요." }; require(value in setOf("auto", "cpu")); save { put("backend", value); put("gpuBad", false) }; if (model.isFile) { open(); return@guard } }
         }

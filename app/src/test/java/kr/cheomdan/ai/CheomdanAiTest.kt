@@ -39,6 +39,38 @@ object CheomdanAiTest {
     }
 
     @JvmStatic fun main(a: Array<String>) {
+        test("세계 연구: 11개 선택 주제와 공식 출처 연결, 기본 수집 범위 유지") {
+            eq(Feeds.topics.size, 11); eq(Feeds.sources.map { it.topic }.toSet(), Feeds.topics.toSet())
+            eq(Feeds.sources.map { it.url }.distinct().size, Feeds.sources.size)
+            yes(Feeds.sources.all { Feeds.validLink(it.url) })
+            val x = App(dir()); eq(x.state.getJSONArray("topicCatalog").length(), 11)
+            eq(x.state.getJSONArray("topics").length(), 3); yes(!x.j.dailyOn)
+            x.j.setOption("topics", "양자,양자,AI·알고리즘,없는것"); eq(x.state.getJSONArray("topics").length(), 2)
+        }
+        test("세계 연구: 비정상 출처 주소 거부") {
+            yes(!Feeds.validLink("https://user@example.org/a")); yes(!Feeds.validLink("https://"))
+            yes(!Feeds.validLink("http://example.org/")); yes(Feeds.validLink("https://arxiv.org/abs/1234.5678"))
+        }
+        test("세계 연구: 전문 분야별 자료 검색 및 다른 분야 최신 소식 차단") {
+            val d = dir()
+            val chunks = listOf("[양자] arXiv 사전공개 논문\n광자 큐비트 상태 측정에 관한 연구\n원문: https://arxiv.org/abs/1234.5678",
+                "[AI·알고리즘] arXiv 사전공개 논문\n모델 추론 최적화 연구\n원문: https://arxiv.org/abs/1234.5679")
+            Store(File(d, "data")).saveDoc(Doc("daily", "매일 공부 2026-12-15", 1L, chunks,
+                listOf(Note("광자 큐비트 상태 측정 연구",0), Note("모델 추론 최적화 연구",1)), 2, true))
+            val x = App(d); x.j.setRoom(4); x.j.settle()
+            x.ask("오늘 양자 소식 알려줘"); yes("광자 큐비트" in x.brain.prompts.last()); yes("모델 추론" !in x.brain.prompts.last())
+            eq(x.msgs.last().getJSONArray("sources").getJSONObject(0).getInt("chunk"), 0)
+            x.ask("오늘 AI 소식 알려줘"); yes("아직 공부한 새 소식이 없습니다" in x.msgs.last().getString("text"))
+            x.j.setRoom(9); x.j.settle(); x.ask("오늘 AI 소식 알려줘"); yes("모델 추론" in x.brain.prompts.last()); yes("광자 큐비트" !in x.brain.prompts.last())
+        }
+        test("세계 연구: 같은 주제 중복 기사와 미래 날짜는 저장하지 않는다") {
+            val x = App(dir()); x.j.setOption("topics", "양자")
+            val row = "<item><title>광자 연구</title><link>https://arxiv.org/abs/1234.5678</link><description>광자 큐비트 실험</description><pubDate>Mon, 14 Dec 2026 06:07:41 GMT</pubDate></item>"
+            val future = row.replace("1234.5678", "1234.9999").replace("Mon, 14 Dec 2026 06:07:41 GMT", "2030-12-14T06:07:41Z")
+            val fixture = "<rss><channel>"+row+row+future+"</channel></rss>"
+            x.j.daily(true, web={fixture}); x.j.settle(); eq(x.state.getJSONObject("report").getInt("items"),1)
+            x.j.daily(true, web={fixture}); x.j.settle(); eq(x.state.getJSONObject("report").getInt("items"),0)
+        }
         test("자동 공부: 새 설치에서는 동의 전 시작하지 않는다") {
             val x = App(dir()); yes(!x.j.dailyOn); var calls = 0; var completed = false
             x.j.daily(false, web = { calls++; "<rss/>" }) { completed = true }; x.j.settle(); eq(calls, 0); yes(completed)
@@ -85,7 +117,7 @@ object CheomdanAiTest {
         test("방: 자료는 방 번호가 맞을 때만 찾는다") { val x = App(dir()); val id = x.j.addDoc("본딩.txt", "하이브리드 본딩은 구리 패드를 직접 붙여 범프 없이 적층하는 기술이다.")!!; x.j.moveDoc(id, 3); x.j.setRoom(3); x.ask("하이브리드 본딩이 뭐야?"); yes("(본딩.txt)" in x.brain.prompts.last(), "방 3에서 자료를 못 찾음"); x.j.setRoom(5); x.ask("하이브리드 본딩이 뭐야?"); yes("(본딩.txt)" !in x.brain.prompts.last(), "방 5에서 방 3 자료가 나옴") }
         test("방: 옛 자료는 총사령관(0)에서만 찾는다") { val x = App(dir()); x.j.addDoc("본딩.txt", "하이브리드 본딩은 구리 패드를 직접 붙여 범프 없이 적층하는 기술이다."); x.j.setRoom(0); x.ask("하이브리드 본딩이 뭐야?"); yes("(본딩.txt)" in x.brain.prompts.last(), "방 0에서 옛 자료를 못 찾음"); x.j.setRoom(4); x.ask("하이브리드 본딩이 뭐야?"); yes("(본딩.txt)" !in x.brain.prompts.last(), "방 4에 옛 자료가 나옴") }
         test("방: 방 번호는 저장 후에도 남는다") { val s = Store(dir()); s.saveDoc(Doc("abc-1", "a.txt", 1L, listOf("글"), emptyList(), 0, false, 7)); eq(s.loadDocs().first().room, 7) }
-        test("방: 주제 3개는 모두 방에 연결된다") { yes(Feeds.topics.all { Feeds.roomOf(it) != null }, "연결 안 된 주제가 있음") }
+        test("방: 전문 연구 주제는 모두 방에 연결된다") { yes(Feeds.topics.all { Feeds.roomOf(it) != null }, "연결 안 된 주제가 있음") }
         test("방: 잘못된 방 번호는 저장하지 않는다") { val x = App(dir()); x.j.setRoom(12); eq(x.j.currentRoom(), 0) }
         test("기억 검색: 조사가 붙어도 찾는다") {
             val ms = listOf("우리 강아지 이름은 콩이", "나는 매운 음식을 못 먹는다", "사무실은 부산에 있다", "차는 흰색 아반떼", "커피는 하루 한 잔만")

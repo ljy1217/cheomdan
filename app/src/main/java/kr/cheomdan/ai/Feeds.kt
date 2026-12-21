@@ -12,9 +12,21 @@ data class FeedItem(val topic: String, val source: String, val title: String, va
 
 /** 매일 읽을 곳. 여기 적힌 주소에서 받기만 하고, 아무것도 보내지 않는다. */
 object Feeds {
-    val topics = listOf("보안", "반도체", "프로그램")
-    /** 주제가 맡는 방 번호. 1단계는 연결만 하고, 방별 수집은 2단계에서 한다. */
-    fun roomOf(topic: String): Int? = mapOf("보안" to 1, "프로그램" to 2, "반도체" to 3)[topic]
+    val defaultTopics = listOf("보안", "반도체", "프로그램")
+    private val rooms = linkedMapOf("보안" to 1, "프로그램" to 2, "반도체" to 3, "양자" to 4,
+        "영상" to 5, "디자인" to 6, "음악" to 7, "블록체인" to 8,
+        "AI·알고리즘" to 9, "데이터·자료" to 10, "기술 연구" to 11)
+    val topics = rooms.keys.toList()
+    fun roomOf(topic: String): Int? = rooms[topic]
+    fun topicOf(chunk: String): String? = chunk.substringBefore(']').removePrefix("[").takeIf { chunk.startsWith("[") && it in rooms }
+    fun matchesRoom(chunk: String, room: Int): Boolean = room == 0 || topicOf(chunk)?.let(::roomOf) == room
+    fun requestedTopics(question: String): List<String> = topics.filter { it in question ||
+        (it == "보안" && "해킹" in question) || (it == "프로그램" && "개발" in question) ||
+        (it == "AI·알고리즘" && Regex("AI|인공지능|알고리즘", RegexOption.IGNORE_CASE).containsMatchIn(question)) ||
+        (it == "데이터·자료" && ("데이터" in question || "자료" in question)) }
+    fun select(saved: String): List<String> = saved.split(",").map { it.trim() }.filter { it in rooms }.distinct()
+    private fun paper(topic: String, name: String, category: String) =
+        FeedSource(topic, "arXiv $name (사전공개 논문)", "https://rss.arxiv.org/rss/$category")
     val sources = listOf(
         FeedSource("보안", "KISA 취약점 공지", "https://knvd.krcert.or.kr/rss/security/notice"),
         FeedSource("보안", "미국 CISA 경보", "https://www.cisa.gov/cybersecurity-advisories/alerts.xml"),
@@ -23,7 +35,16 @@ object Feeds {
         FeedSource("반도체", "Semiconductor Engineering", "https://semiengineering.com/feed/"),
         FeedSource("프로그램", "GeekNews", "https://news.hada.io/rss/news"),
         FeedSource("프로그램", "안드로이드 개발자 블로그", "https://developer.android.com/static/blog/atom.xml"),
-        FeedSource("프로그램", "GitHub 블로그", "https://github.blog/feed/")
+        FeedSource("프로그램", "GitHub 블로그", "https://github.blog/feed/"),
+        paper("양자", "양자물리", "quant-ph"),
+        paper("영상", "컴퓨터 비전", "cs.CV"),
+        paper("디자인", "인간-컴퓨터 상호작용", "cs.HC"),
+        paper("음악", "음향·컴퓨터 음악", "cs.SD"),
+        paper("블록체인", "분산 시스템 (관련 기반 연구)", "cs.DC"),
+        paper("AI·알고리즘", "인공지능", "cs.AI"),
+        paper("AI·알고리즘", "기계학습", "cs.LG"),
+        paper("데이터·자료", "데이터베이스", "cs.DB"),
+        paper("기술 연구", "신흥 기술", "cs.ET")
     )
 
     /** RSS와 Atom을 함께 읽는다. 외부 참조를 따라가지 않도록 XML 해석기를 쓰지 않는다. */
@@ -33,9 +54,12 @@ object Feeds {
             fun tag(vararg n: String): String = n.firstNotNullOfOrNull { Regex("(?is)<$it(?:\\s[^>]*)?>(.*?)</$it>").find(b)?.groupValues?.get(1)?.takeIf { v -> v.isNotBlank() } }.orEmpty()
             val title = plain(tag("title")).replace('\n', ' ').take(200)
             val link = (plain(tag("link")).ifBlank { Regex("(?is)<link[^>]*rel=[\"']alternate[\"'][^>]*href=[\"']([^\"']+)|<link[^>]*href=[\"']([^\"']+)").find(b)?.let { it.groupValues[1].ifBlank { it.groupValues[2] } }.orEmpty() }).trim().replace("&amp;", "&")
-            if (title.isBlank() || !link.startsWith("https://")) return@mapNotNull null
+            if (title.isBlank() || !validLink(link)) return@mapNotNull null
             val body = listOf(tag("description", "summary"), tag("content:encoded", "content")).map(::plain).maxByOrNull { it.length.coerceAtMost(1400) }.orEmpty()
-            FeedItem(s.topic, s.name, title, body.take(1400), link, date(plain(tag("pubDate", "published", "updated", "dc:date"))))
+            val rawDate = plain(tag("pubDate", "published", "updated", "dc:date"))
+            val parsedDate = date(rawDate)
+            if (rawDate.isNotBlank() && parsedDate == null) return@mapNotNull null
+            FeedItem(s.topic, s.name, title, body.take(1400), link, parsedDate)
         }.toList()
 
     private fun entity(s: String) = Regex("&(#x?[0-9a-fA-F]+|[a-z]+);").replace(s) { m ->
@@ -56,6 +80,11 @@ object Feeds {
     }
     private fun date(s: String): LocalDate? = runCatching { OffsetDateTime.parse(s.trim().replace("GMT", "+0000").replace("UTC", "+0000").replace("EST", "-0500").replace("EDT", "-0400"), DateTimeFormatter.ofPattern("EEE, d MMM yyyy HH:mm[:ss] xx", Locale.US)).toInstant() }
         .recoverCatching { OffsetDateTime.parse(s.trim()).toInstant() }.recoverCatching { Instant.parse(s.trim()) }.getOrNull()?.atZone(ZoneId.systemDefault())?.toLocalDate()
+
+    fun validLink(link: String): Boolean = runCatching {
+        val u = java.net.URI(link)
+        u.scheme == "https" && !u.host.isNullOrBlank() && u.rawUserInfo == null
+    }.getOrDefault(false)
 
     fun chunkText(i: FeedItem) = "[${i.topic}] ${i.source}${i.date?.let { " · $it" } ?: ""}\n${i.title}\n${i.text}".trim()
     /** 두뇌에 보여 줄 때는 주소를 뺀다. */
