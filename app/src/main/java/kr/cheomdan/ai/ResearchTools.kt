@@ -15,17 +15,21 @@ import java.time.Instant
  */
 object ResearchTools {
     const val HOST = "ko.wikipedia.org"
+    const val EN_HOST = "en.wikipedia.org"
     private const val LIMIT = 5
     const val MAX_QUERY_CHARS = 160
     private const val MAX_RESPONSE_CHARS = 256 * 1024
     private const val PREFIX = "한국어 위키백과 실시간 문서 검색 (인터넷 전체·최신 뉴스 검색은 아닙니다)."
 
     /** 허용 URL과 정해진 쿼리 매개변수; 사용자가 보낸 문자를 URL 구조로 해석하지 않음. */
-    internal fun requestUrl(query: String): String {
+    internal fun requestUrl(query: String): String = requestUrl(query, HOST)
+
+    private fun requestUrl(query: String, host: String): String {
+        require(host == HOST || host == EN_HOST)
         require(query.length in 1..MAX_QUERY_CHARS) { "검색어는 1~${MAX_QUERY_CHARS}자로 입력하세요." }
         require(query.none { Character.isISOControl(it) }) { "검색어에 줄바꿈이나 제어 문자를 넣지 마세요." }
         val encoded = URLEncoder.encode(query, "UTF-8")
-        return "https://$HOST/w/api.php?action=query&format=json&formatversion=2" +
+        return "https://$host/w/api.php?action=query&format=json&formatversion=2" +
             "&list=search&srnamespace=0&srlimit=$LIMIT&srprop=snippet%7Ctimestamp&srsearch=$encoded"
     }
 
@@ -34,32 +38,39 @@ object ResearchTools {
      * 오류 메시지는 서버가 주입하거나 요청 주소에 포함한 개인 검색어를 다시 노출하지 않는다.
      */
     fun search(query: String, fetch: (String) -> String = { Fetch.text(it, allowedHost = HOST) }): String {
+        return searchSource(query, HOST, PREFIX, fetch)
+    }
+
+    fun searchEnglish(query: String, fetch: (String) -> String = { Fetch.text(it, allowedHost = EN_HOST) }): String =
+        searchSource(query, EN_HOST, "영어 위키백과 실시간 문서 검색 (인터넷 전체 검색은 아닙니다).", fetch)
+
+    private fun searchSource(query: String, host: String, prefix: String, fetch: (String) -> String): String {
         val clean = query.trim()
         val url = try {
-            requestUrl(clean)
+            requestUrl(clean, host)
         } catch (e: IllegalArgumentException) {
             return "검색하지 않았습니다. ${e.message}"
         }
         val raw = try {
             fetch(url)
         } catch (_: Exception) {
-            return "$PREFIX\n검색 실패: 접속 또는 응답을 확인할 수 없습니다. 연결을 확인하고 다시 시도하세요."
+            return "$prefix\n검색 실패: 접속 또는 응답을 확인할 수 없습니다. 연결을 확인하고 다시 시도하세요."
         }
         if (raw.length > MAX_RESPONSE_CHARS) {
-            return "$PREFIX\n검색 실패: 응답 크기 제한을 초과했습니다."
+            return "$prefix\n검색 실패: 응답 크기 제한을 초과했습니다."
         }
         return try {
-            format(raw)
+            format(raw, host, prefix)
         } catch (_: Exception) {
-            "$PREFIX\n검색 실패: 정상적인 검색 응답인지 확인할 수 없습니다."
+            "$prefix\n검색 실패: 정상적인 검색 응답인지 확인할 수 없습니다."
         }
     }
 
-    private fun format(raw: String): String {
+    private fun format(raw: String, host: String, prefix: String): String {
         val root = JSONObject(raw)
-        if (root.has("error")) return "$PREFIX\n검색 실패: 위키백과 API가 요청을 처리하지 못했습니다."
+        if (root.has("error")) return "$prefix\n검색 실패: 위키백과 API가 요청을 처리하지 못했습니다."
         val rows = root.getJSONObject("query").getJSONArray("search")
-        if (rows.length() == 0) return "$PREFIX\n검색 결과가 없습니다. 검색어를 바꾸어 보세요."
+        if (rows.length() == 0) return "$prefix\n검색 결과가 없습니다. 검색어를 바꾸어 보세요."
         val seen = HashSet<Long>()
         val results = ArrayList<String>()
         var skipped = 0
@@ -78,11 +89,11 @@ object ResearchTools {
             }.getOrDefault("확인 불가")
             results += "${results.size + 1}. $title\n" +
                 (if (snippet.isBlank()) "발췌문 없음" else snippet) +
-                "\n마지막 편집 시각(UTC): $modified\n원문: https://$HOST/?curid=$id"
+                "\n마지막 편집 시각(UTC): $modified\n원문: https://$host/?curid=$id"
         }
-        if (results.isEmpty()) return "$PREFIX\n검색 실패: 확인 가능한 검색 문서가 없습니다."
+        if (results.isEmpty()) return "$prefix\n검색 실패: 확인 가능한 검색 문서가 없습니다."
         return buildString {
-            appendLine(PREFIX)
+            appendLine(prefix)
             appendLine("공개 백과사전의 검색 발췌문으로, 내용 정확도와 최신성은 원문 및 추가 출처에서 확인하세요.")
             append(results.joinToString("\n\n"))
             if (skipped > 0) append("\n확인 불가하거나 중복된 결과 ${skipped}개를 제외했습니다.")

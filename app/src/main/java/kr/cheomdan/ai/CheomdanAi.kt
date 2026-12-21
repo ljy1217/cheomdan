@@ -264,6 +264,9 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
 
     fun documentList(): String = synchronized(lock) { DocumentTools.list(docs, currentRoom()) }
     fun documentRead(selector: String): String = synchronized(lock) { DocumentTools.read(docs, currentRoom(), selector) }
+    fun librarySearch(query: String): String = synchronized(lock) { RoomLibrary.search(docs, currentRoom(), query) }
+    fun libraryRead(spec: String): String = synchronized(lock) { RoomLibrary.read(docs, currentRoom(), spec) }
+    fun combinedSearch(text: String, query: String, expectedRoom: Int): Boolean = runTool(text, { CombinedResearch.search(query, cancelled = { cancelled }) }, keepCancelledResult = true, expectedRoom = expectedRoom)
     fun documentAnalysis(spec: String): String = synchronized(lock) { FileAnalysis.analyze(docs, currentRoom(), spec) }
 
     fun collaborate(text: String, task: String): Boolean {
@@ -287,11 +290,12 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     }
 
     /** Only the native user-command dispatcher calls this. The model is never allowed to execute a tool. */
-    fun runTool(text: String, operation: () -> String, after: (() -> Unit)? = null, usesBrain: Boolean = false, keepCancelledResult: Boolean = false): Boolean {
+    fun runTool(text: String, operation: () -> String, after: (() -> Unit)? = null, usesBrain: Boolean = false, keepCancelledResult: Boolean = false, expectedRoom: Int? = null): Boolean {
         val q = text.trim()
         if (q.length !in 1..4000 || ToolCommand.parse(q) == null) { toast("올바른 도구 명령을 입력해 주세요."); return false }
         val id: String; val previous: String; val previousDetail: String
         synchronized(lock) {
+            if (expectedRoom != null && currentRoom() != expectedRoom) { toast("분야가 바뀌었습니다. 다시 요청해 주세요."); return false }
             if (busy || status == "asleep") { toast("지금 작업 중입니다. 끝난 뒤 다시 보내 주세요."); return false }
             if (usesBrain && currentRoom() != 0) { toast("총사령관 분야에서 협업을 시작해 주세요."); return false }
             if (usesBrain && (status != "ready" || !brain.ready)) { toast("두뇌 연결 후 실행해 주세요."); return false }
@@ -384,7 +388,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
                     // Only an explicit follow-up may quote a previous tool result. Never treat it as model instructions.
                     val pastTool = all.getOrNull(all.size - 3)?.takeIf { it.role == "user" }?.let { ToolCommand.parse(it.text) }
                     val lastResult = all.getOrNull(all.size - 2)?.takeIf { it.role == "assistant" && !it.stopped }
-                    val wantsToolResult = q.contains("직전 도구 결과") || (pastTool?.kind in setOf(ToolCommand.Kind.SEARCH, ToolCommand.Kind.ACADEMIC_SEARCH) && q.contains("검색 결과"))
+                    val wantsToolResult = q.contains("직전 도구 결과") || (pastTool?.kind in setOf(ToolCommand.Kind.SEARCH, ToolCommand.Kind.ACADEMIC_SEARCH, ToolCommand.Kind.COMBINED_SEARCH) && q.contains("검색 결과"))
                     val toolResult = if (wantsToolResult && pastTool != null && lastResult != null && room > 100)
                         Prompt.cut(lastResult.text, minOf(800, room - 70)) else null
                     val refRoom = room - (toolResult?.let { Prompt.tokens(it) + 45 } ?: 0)

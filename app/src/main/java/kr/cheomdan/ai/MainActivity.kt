@@ -69,6 +69,7 @@ class MainActivity : Activity() {
     private var shareDialog: AlertDialog? = null
     private var commandDialog: AlertDialog? = null
     private var pendingDocRoom: Int? = null
+    private var pendingScriptRoom: Int? = null
     private fun closePort() { val p = port; port = null; runCatching { p?.close() } }
     private fun connectPort(v: WebView) {
         closePort()
@@ -219,7 +220,15 @@ class MainActivity : Activity() {
             ToolCommand.Kind.FILE_PICK -> run({ "파일 선택 요청입니다. 선택 후 저장된 파일은 /파일목록에서 확인하세요." }, { pick(DOC) })
             ToolCommand.Kind.FILE_LIST -> run({ j.documentList() })
             ToolCommand.Kind.FILE_READ -> run({ j.documentRead(a) })
+            ToolCommand.Kind.LIBRARY_SEARCH -> run({ j.librarySearch(a) })
+            ToolCommand.Kind.LIBRARY_READ -> run({ j.libraryRead(a) })
+            ToolCommand.Kind.COMBINED_SEARCH -> {
+                val room = j.currentRoom()
+                if (a.length > 160) { run({ "검색어는 160자까지 입력하세요." }); return }
+                confirmTool("통합 검색", "한국어/영어 위키백과와 Crossref에 다음 검색어만 전송합니다. 파일이나 대화는 전송하지 않습니다.\n\n$a") { Home.io.execute { j.combinedSearch(text, a, room) } }
+            }
             ToolCommand.Kind.FILE_ANALYSIS -> run({ j.documentAnalysis(a) })
+            ToolCommand.Kind.SCRIPT_PICK -> run({ "스크립트 파일 선택. UTF-8 원문을 확인하고 승인해야 실행합니다." }, { pick(SCRIPT_DOC) })
             ToolCommand.Kind.SCRIPT -> run({ ScriptTools.run(a) })
             ToolCommand.Kind.ACADEMIC_SEARCH -> {
                 if (a.length > AcademicSearch.MAX_QUERY_CHARS) { run({ "검색어는 160자까지 입력하세요." }); return }
@@ -275,7 +284,7 @@ class MainActivity : Activity() {
     }
 
     private fun start(i: Intent, code: Int) { try { startActivityForResult(i, code) } catch (_: Exception) { toast("이 일을 할 앱을 찾지 못했습니다.") } }
-    private fun pick(code: Int) = runOnUiThread { if (code in setOf(DOC, CHAT_DOC)) pendingDocRoom = Home.ai(this).currentRoom(); start(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")), code) }
+    private fun pick(code: Int) = runOnUiThread { if (code in setOf(DOC, CHAT_DOC)) pendingDocRoom = Home.ai(this).currentRoom(); if (code == SCRIPT_DOC) pendingScriptRoom = Home.ai(this).currentRoom(); start(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")), code) }
 
     private fun info(u: Uri): Pair<String, Long> = contentResolver.query(u, null, null, null, null)?.use { c ->
         if (!c.moveToFirst()) return@use null
@@ -284,12 +293,23 @@ class MainActivity : Activity() {
     } ?: (u.lastPathSegment.orEmpty() to -1L)
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        val scriptRoom = if (code == SCRIPT_DOC) pendingScriptRoom.also { pendingScriptRoom = null } else null
         val u = data?.data; if (result != RESULT_OK || u == null || u.scheme != "content") return
         val j = Home.ai(this)
         val selectedRoom = pendingDocRoom; if (code in setOf(DOC, CHAT_DOC)) pendingDocRoom = null
         Home.io.execute {
             try {
                 when (code) {
+                    SCRIPT_DOC -> {
+                        require(scriptRoom != null && j.currentRoom() == scriptRoom) { "스크립트 선택이 중단되었습니다. 현재 분야에서 다시 선택하세요." }
+                        val source = ScriptFile.decode(contentResolver.openInputStream(u)!!.use { it.readLimited(ScriptTools.MAX_SOURCE_BYTES, "스크립트 파일은 8192바이트까지 가능합니다.") })
+                        confirmTool("선택한 스크립트 실행", "이 파일은 제한 언어로만 실행됩니다. 아래 원문을 확인하세요. 파일·인터넷·운영체제 접근은 하지 않습니다.\n\n$source") {
+                            Home.io.execute {
+                                if (j.currentRoom() != scriptRoom) toast("분야가 바뀌었습니다. 다시 선택하세요.")
+                                else j.runTool("/스크립트파일", { ScriptTools.run(source) }, expectedRoom = scriptRoom)
+                            }
+                        }
+                    }
                     MODEL -> { val (n, s) = info(u); j.importModel(n, s, filesDir.usableSpace) { contentResolver.openInputStream(u) ?: error("파일을 열지 못했습니다.") } }
                     DOC, CHAT_DOC -> { val (n, _) = info(u); val id = j.addDoc(n, read(u, n), selectedRoom); if (id != null && code == CHAT_DOC) runOnUiThread { show(JSONObject().put("type", "attach").put("id", id).put("name", n)) } }
                     SAVE -> { val b = j.backup(backupPassword); backupPassword = ""; (contentResolver.openOutputStream(u, "wt") ?: error("파일을 만들지 못했습니다.")).use { it.write(b) }; j.backupDone() }
@@ -338,7 +358,7 @@ class MainActivity : Activity() {
     private companion object {
         const val APP_ORIGIN = "https://cheomdan-ai.invalid"
         const val APP_URL = "$APP_ORIGIN/"
-        const val MODEL = 1; const val DOC = 2; const val CHAT_DOC = 3; const val SAVE = 4; const val LOAD = 5; const val MIC = 6; const val NOTIFY = 7
+        const val MODEL = 1; const val DOC = 2; const val CHAT_DOC = 3; const val SAVE = 4; const val LOAD = 5; const val MIC = 6; const val NOTIFY = 7; const val SCRIPT_DOC = 8
         val LINKS = mapOf("e4b" to "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm?download=true", "e2b" to (CheomdanAi.BRAIN_URL + "?download=true"))
     }
 }

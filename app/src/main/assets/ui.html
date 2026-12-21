@@ -67,7 +67,7 @@ const roomNames=()=>S.roomNames||["총사령관","보안","프로그램","반도
 const roomId=()=>Number(S.room||0),roomLabel=()=>roomNames()[roomId()]||"총사령관",roomDocs=(n=roomId())=>S.docs.filter(d=>!d.daily&&(Number(d.room??-1)==n||(n===0&&Number(d.room??-1)<0)));
 let speaking='',S={status:'none',memories:[],docs:[],chats:[],unknowns:[]},C={id:'',messages:[]},live='',page='',attached=null,N=null,tt;
 const working=()=>['answering','tooling'].includes(S.status);
-const isToolText=t=>t.startsWith('/')||/^(인터넷 검색|파일 읽기|파일 분석|프로그램 실행|스크립트 실행|논문 검색|전문가 협업|예약 설정|예약 취소|공부 주제|자동 공부):/.test(t)||['도구 도움말','파일 목록 보여줘','파일 첨부해 줘','파일 첨부해줘','예약 목록 보여줘','공부 상태 알려줘','매일 공부 시작해 줘','매일 공부 시작해줘'].includes(t);
+const isToolText=t=>t.startsWith('/')||/^(인터넷 검색|파일 읽기|파일 분석|자료 검색|자료 열람|통합 검색|프로그램 실행|스크립트 실행|논문 검색|전문가 협업|예약 설정|예약 취소|공부 주제|자동 공부):/.test(t)||['도구 도움말','파일 목록 보여줘','파일 첨부해 줘','파일 첨부해줘','예약 목록 보여줘','공부 상태 알려줘','매일 공부 시작해 줘','매일 공부 시작해줘'].includes(t);
 /* 글을 화면 요소로만 바꾼다. 두뇌가 쓴 글이 코드로 실행될 길이 없다. */
 function inline(t,src){const f=document.createDocumentFragment();const r=/(`[^`\n]+`)|\*\*([^*\n]+)\*\*|\[(\d{1,2})\]/g;let i=0,m;while(m=r.exec(t)){f.append(t.slice(i,m.index));i=r.lastIndex;if(m[1])f.append(el('code',{},m[1].slice(1,-1)));else if(m[2])f.append(el('strong',{},m[2]));else{const s=src&&src[m[3]-1];f.append(s?el('button',{cls:'ct',on:()=>call('source',s)},'['+m[3]+']'):m[0])}}f.append(t.slice(i));return f}
 function md(t,src){const o=document.createDocumentFragment(),L=t.split('\n');let i=0,p=[];const fl=()=>{if(p.length){const e=el('p');p.forEach((x,k)=>{if(k)e.append(el('br'));e.append(inline(x,src))});o.append(e);p=[]}};
@@ -96,7 +96,7 @@ $('ttl').textContent='첨단 AI';$('go').replaceChildren(...[['rooms','전문 �
 const field=(h,p,...k)=>el('div',{cls:'f'},el('b',{},h),p&&el('p',{},p),...k),none=t=>el('p',{style:'color:var(--soft)'},t),trash=(l,f)=>el('button',{cls:'ic','aria-label':l,on:f},svg('del'));
 const P={
 tools:['실행 도구',()=>[el('p',{},'입력할 명령을 선택하세요. 실행하기 전 내용을 바꿀 수 있습니다.'),...[
-['파일 첨부','/파일첨부'],['파일 목록','/파일목록'],['문서 읽기','/파일읽기 '],['파일 분석','/파일분석 '],['제한 산술 실행','/실행 print 2+3*4'],['스크립트 실행','/스크립트 repeat 3 { print 2+3 }'],['인터넷 검색','/검색 '],['논문 검색','/논문검색 '],['전문가 협업','/협업 '],['음성 점검','/음성점검'],['예약 등록','/예약 '],['예약 목록','/예약목록'],['예약 취소','/예약취소 '],['매일 공부 상태','/공부상태'],['공부 시작','/공부시작'],['자동 공부 켜기','/자동공부 켜기'],['자동 공부 끄기','/자동공부 끄기'],['명령 도움말','/도구']
+['파일 첨부','/파일첨부'],['파일 목록','/파일목록'],['문서 읽기','/파일읽기 '],['파일 분석','/파일분석 '],['자료 검색','/자료검색 '],['자료 열람','/자료열람 '],['제한 산술 실행','/실행 print 2+3*4'],['스크립트 실행','/스크립트 repeat 3 { print 2+3 }'],['스크립트 파일','/스크립트파일'],['인터넷 검색','/검색 '],['논문 검색','/논문검색 '],['통합 검색','/통합검색 '],['전문가 협업','/협업 '],['음성 점검','/음성점검'],['예약 등록','/예약 '],['예약 목록','/예약목록'],['예약 취소','/예약취소 '],['매일 공부 상태','/공부상태'],['공부 시작','/공부시작'],['자동 공부 켜기','/자동공부 켜기'],['자동 공부 끄기','/자동공부 끄기'],['명령 도움말','/도구']
 ].map(([label,cmd])=>el('button',{cls:'big',on:()=>{open_('');$('q').value=cmd;grow();$('q').focus()}},label))]],
 rooms:['전문 분야',()=>[el('p',{},'분야를 선택하면 그 분야의 자료와 대화 검색에 사용할 지식이 표시됩니다.'),...roomNames().map((n,i)=>el('button',{cls:'big',style:'margin:6px 0',disabled:['answering','studying','testing','tooling'].includes(S.status),on:()=>{call('setRoom',{room:i});open_('docs')}},el('b',{},(i===roomId()?'● ':'')+i+' · '+n),el('small',{style:'display:block;color:var(--soft)'},'자료 '+roomDocs(i).length+'개')))]],
 daily:['매일 공부',()=>{const R=S.report,st=S.status=='studying',te=S.status=='testing',Z=S.quiz||[],z=Z[Z.length-1];const tg=S.topics||[];
