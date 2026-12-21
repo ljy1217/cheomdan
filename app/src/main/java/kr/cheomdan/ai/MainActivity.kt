@@ -70,6 +70,8 @@ class MainActivity : Activity() {
     private var commandDialog: AlertDialog? = null
     private var pendingDocRoom: Int? = null
     private var pendingScriptRoom: Int? = null
+    private data class PendingExport(val selection: CheomdanAi.ExportSelection, val payload: ExportTools.Payload)
+    private var pendingExport: PendingExport? = null
     private fun closePort() { val p = port; port = null; runCatching { p?.close() } }
     private fun connectPort(v: WebView) {
         closePort()
@@ -137,7 +139,7 @@ class MainActivity : Activity() {
     override fun onResume() { super.onResume(); voice.enter(); Home.io.execute { ReminderJob.schedule(this) } }
     override fun onPause() { voice.leave(); super.onPause() }
     override fun onStop() { voice.leave(); super.onStop() }
-    override fun onDestroy() { shareDialog?.dismiss(); commandDialog?.dismiss(); closePort(); bridgeThread.quitSafely(); voice.close(); if (Home.screen === this) Home.screen = null; super.onDestroy() }
+    override fun onDestroy() { pendingExport = null; shareDialog?.dismiss(); commandDialog?.dismiss(); closePort(); bridgeThread.quitSafely(); voice.close(); if (Home.screen === this) Home.screen = null; super.onDestroy() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); shared(i) }
 
     @Deprecated("안드로이드 구버전 호환") override fun onBackPressed() {
@@ -198,6 +200,13 @@ class MainActivity : Activity() {
                 "listen" -> runOnUiThread { if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.listen() else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC) }
                 "listenStop" -> runOnUiThread { voice.stopListening() }
                 "speak" -> runOnUiThread { voice.say(a.getString("text")) }
+                "exportAnswer" -> {
+                    val selection = j.exportSelection(a.getString("chat"), a.getInt("index"), a.getLong("time"))
+                    runOnUiThread { chooseExport(j, selection) }
+                }
+                "researchLink" -> ExportTools.researchUrl(a.getString("url"))?.let { safe ->
+                    runOnUiThread { start(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addCategory(Intent.CATEGORY_BROWSABLE), 0) }
+                }
                 "copy" -> runOnUiThread { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("첨단 AI", a.getString("text"))) }
                 "link" -> LINKS[a.getString("id")]?.let { u -> runOnUiThread { start(Intent(Intent.ACTION_VIEW, Uri.parse(u)), 0) } }
             }
@@ -283,6 +292,27 @@ class MainActivity : Activity() {
         File(filesDir, "crash.txt").takeIf { it.isFile }?.let { appendLine(it.readText().take(3000)) }
     }
 
+    private fun chooseExport(j: CheomdanAi, selection: CheomdanAi.ExportSelection) {
+        if (isFinishing || isDestroyed || commandDialog != null || pendingExport != null) return
+        if (!j.exportStillCurrent(selection)) { toast("현재 대화에서 다시 선택하세요."); return }
+        val choices = selection.items.mapIndexed { i, p ->
+            if (i == 0) "전체 답변 저장 (.txt)" else "코드 $i 저장 (.${p.filename.substringAfterLast('.')})"
+        }.toTypedArray()
+        commandDialog = AlertDialog.Builder(this).setTitle("첨단 AI 파일 저장")
+            .setItems(choices) { _, which ->
+                if (!j.exportStillCurrent(selection)) { toast("대화가 바뀌었습니다. 다시 선택하세요."); return@setItems }
+                val payload = selection.items[which]
+                pendingExport = PendingExport(selection, payload)
+                try {
+                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType(payload.mime)
+                        .putExtra(Intent.EXTRA_TITLE, payload.filename), EXPORT_DOC)
+                } catch (_: Exception) { pendingExport = null; toast("파일을 저장할 앱을 찾지 못했습니다.") }
+            }.setNegativeButton("취소", null).create().apply {
+                setOnDismissListener { commandDialog = null }; show()
+            }
+    }
+
     private fun start(i: Intent, code: Int) { try { startActivityForResult(i, code) } catch (_: Exception) { toast("이 일을 할 앱을 찾지 못했습니다.") } }
     private fun pick(code: Int) = runOnUiThread { if (code in setOf(DOC, CHAT_DOC)) pendingDocRoom = Home.ai(this).currentRoom(); if (code == SCRIPT_DOC) pendingScriptRoom = Home.ai(this).currentRoom(); start(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")), code) }
 
@@ -293,6 +323,7 @@ class MainActivity : Activity() {
     } ?: (u.lastPathSegment.orEmpty() to -1L)
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        val export = if (code == EXPORT_DOC) pendingExport.also { pendingExport = null } else null
         val scriptRoom = if (code == SCRIPT_DOC) pendingScriptRoom.also { pendingScriptRoom = null } else null
         val u = data?.data; if (result != RESULT_OK || u == null || u.scheme != "content") return
         val j = Home.ai(this)
@@ -300,6 +331,13 @@ class MainActivity : Activity() {
         Home.io.execute {
             try {
                 when (code) {
+                    EXPORT_DOC -> {
+                        require(export != null && j.exportStillCurrent(export.selection)) { "대화가 변경되거나 저장 요청이 만료되었습니다. 다시 선택하세요." }
+                        val bytes = export.payload.text.toByteArray(Charsets.UTF_8)
+                        require(bytes.size <= ExportTools.MAX_BYTES) { "저장할 내용이 너무 큽니다." }
+                        (contentResolver.openOutputStream(u, "wt") ?: error("파일을 만들지 못했습니다.")).use { it.write(bytes) }
+                        toast("선택한 파일에 저장했습니다.")
+                    }
                     SCRIPT_DOC -> {
                         require(scriptRoom != null && j.currentRoom() == scriptRoom) { "스크립트 선택이 중단되었습니다. 현재 분야에서 다시 선택하세요." }
                         val source = ScriptFile.decode(contentResolver.openInputStream(u)!!.use { it.readLimited(ScriptTools.MAX_SOURCE_BYTES, "스크립트 파일은 8192바이트까지 가능합니다.") })
@@ -358,7 +396,7 @@ class MainActivity : Activity() {
     private companion object {
         const val APP_ORIGIN = "https://cheomdan-ai.invalid"
         const val APP_URL = "$APP_ORIGIN/"
-        const val MODEL = 1; const val DOC = 2; const val CHAT_DOC = 3; const val SAVE = 4; const val LOAD = 5; const val MIC = 6; const val NOTIFY = 7; const val SCRIPT_DOC = 8
+        const val MODEL = 1; const val DOC = 2; const val CHAT_DOC = 3; const val SAVE = 4; const val LOAD = 5; const val MIC = 6; const val NOTIFY = 7; const val SCRIPT_DOC = 8; const val EXPORT_DOC = 9
         val LINKS = mapOf("e4b" to "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm?download=true", "e2b" to (CheomdanAi.BRAIN_URL + "?download=true"))
     }
 }

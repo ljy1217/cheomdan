@@ -73,6 +73,21 @@ object CheomdanAiTest {
             val x=App(dir(),model=false); yes(x.j.runTool("/스크립트 repeat 3 { print 5 }",{ScriptTools.run("repeat 3 { print 5 }")})); x.j.settle()
             yes(x.msgs.last().getString("text").contains("실행 완료")); yes(x.msgs.last().getString("text").contains("5")); eq(x.brain.prompts.size,0)
         }
+        test("완료 답변 파일 저장은 현재 대화 원문만 허용") {
+            val x=App(dir(),model=false)
+            val text="코드 답변\n```python\nprint(7)\n```"
+            yes(x.j.runTool("/도구",{text})); x.j.settle()
+            val chat=x.state.getString("chat"); val answer=x.msgs.last()
+            val selection=x.j.exportSelection(chat,1,answer.getLong("time"))
+            eq(selection.items.size,2); eq(selection.items[0].text,text)
+            eq(selection.items[1].text,"print(7)\n")
+            yes(x.j.exportStillCurrent(selection))
+            yes(runCatching{x.j.exportSelection(chat,0,x.msgs[0].getLong("time"))}.isFailure)
+            yes(runCatching{x.j.exportSelection(chat,1,answer.getLong("time")+1)}.isFailure)
+            x.j.setRoom(1); yes(!x.j.exportStillCurrent(selection))
+            yes(runCatching{x.j.exportSelection(chat,1,answer.getLong("time"))}.isFailure)
+        }
+
         test("로컬 파일 분석: 현재 분야 자료만, 모델 연결 없이 동작") {
             val x=App(dir(),model=false); x.j.setRoom(1); x.j.addDoc("보고.txt","양자 연구 내용. 보안 연구 내용.")
             yes(x.j.runTool("/파일분석 보고.txt | 연구",{x.j.documentAnalysis("보고.txt | 연구")})); x.j.settle()

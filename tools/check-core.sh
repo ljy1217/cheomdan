@@ -26,9 +26,9 @@ unzip -p "$J/litert.aar" classes.jar > "$J/litert.jar"
 A="$ROOT/app/src/main/java/kr/cheomdan/ai"; T="$ROOT/app/src/test/java/kr/cheomdan/ai"
 java -Xmx2g -cp "$J/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 \
   -classpath "$J/kotlin-stdlib.jar:$J/litert.jar:$J/coroutines.jar:$J/json.jar:$J/annotations.jar" \
-  -d "$W/classes" "$A"/{BackupValidation,Brain,CheomdanAi,Dictation,Feeds,Fetch,Files,Prompt,Search,Store,ToolCommand,DocumentTools,ProgramTools,ResearchTools,DailyTools,ReminderTools,FileAnalysis,ScriptTools,AcademicSearch,CollaborationTools,VoiceDiagnostics,RoomLibrary,CombinedResearch,ScriptFile}.kt "$T"/*.kt
+  -d "$W/classes" "$A"/{BackupValidation,Brain,CheomdanAi,Dictation,Feeds,Fetch,Files,Prompt,Search,Store,ToolCommand,DocumentTools,ProgramTools,ResearchTools,DailyTools,ReminderTools,FileAnalysis,ScriptTools,AcademicSearch,CollaborationTools,VoiceDiagnostics,RoomLibrary,CombinedResearch,ScriptFile,ExportTools}.kt "$T"/*.kt
 for i in 1 2; do
-  for test in CheomdanAiTest DocumentToolsTest ProgramToolsTest ResearchToolsTest DailyToolsTest ReminderToolsTest FileAnalysisTest ScriptToolsTest AcademicSearchTest CollaborationToolsTest VoiceDiagnosticsTest PracticalToolsTest; do
+  for test in CheomdanAiTest DocumentToolsTest ProgramToolsTest ResearchToolsTest DailyToolsTest ReminderToolsTest FileAnalysisTest ScriptToolsTest AcademicSearchTest CollaborationToolsTest VoiceDiagnosticsTest PracticalToolsTest ExportToolsTest; do
     java -cp "$W/classes:$J/kotlin-stdlib.jar:$J/json.jar" "kr.cheomdan.ai.$test"
   done
 done
@@ -40,3 +40,5 @@ assert len(scripts)==1
 pathlib.Path(sys.argv[2]).write_text(scripts[0])
 PYCODE
 node --check "$W/ui.js"
+
+node "$ROOT/tools/check-export-ui.cjs"

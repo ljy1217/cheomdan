@@ -262,6 +262,19 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
         push()
     }
 
+    data class ExportSelection(val room: Int, val chat: String, val index: Int, val time: Long, val items: List<ExportTools.Payload>)
+    fun exportSelection(chat: String, index: Int, time: Long): ExportSelection = synchronized(lock) {
+        check(chat == chatId) { "현재 대화에서 다시 선택하세요." }
+        val m = messages.getOrNull(index)
+        check(m != null && m.role == "assistant" && !m.stopped && m.time == time) { "완료된 답변만 저장할 수 있습니다." }
+        ExportSelection(currentRoom(), chat, index, time, listOf(ExportTools.answer(m.text)) + ExportTools.codeBlocks(m.text))
+    }
+    fun exportStillCurrent(s: ExportSelection): Boolean = synchronized(lock) {
+        if (currentRoom() != s.room || chatId != s.chat) return@synchronized false
+        val m = messages.getOrNull(s.index)
+        m != null && m.role == "assistant" && !m.stopped && m.time == s.time && m.text == s.items.first().text
+    }
+
     fun documentList(): String = synchronized(lock) { DocumentTools.list(docs, currentRoom()) }
     fun documentRead(selector: String): String = synchronized(lock) { DocumentTools.read(docs, currentRoom(), selector) }
     fun librarySearch(query: String): String = synchronized(lock) { RoomLibrary.search(docs, currentRoom(), query) }
