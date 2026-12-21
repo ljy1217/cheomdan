@@ -80,7 +80,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             .put("note", fetchText).put("part", if (part.exists()) partPercent() else -1L).put("setup", settings.optBoolean("setup")).put("chat", chatId).put("chats", store.chatList())
             .put("memories", JSONArray().apply { memories.reversed().forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("fix", it.fix)) } })
             .put("unknowns", JSONArray().apply { unknowns.reversed().forEach { put(it.text) } })
-            .put("dailyOn", settings.optBoolean("daily", true)).put("topics", JSONArray(topics())).put("report", daily.optJSONObject("report") ?: JSONObject.NULL).put("dailyLast", daily.optLong("last"))
+            .put("dailyOn", settings.optBoolean("daily", false)).put("topics", JSONArray(topics())).put("report", daily.optJSONObject("report") ?: JSONObject.NULL).put("dailyLast", daily.optLong("last"))
             .put("quiz", JSONArray().apply { for (i in maxOf(0, quiz.length() - 10) until quiz.length()) put(quiz.getJSONObject(i)) })
             .put("room", currentRoom()).put("roomNames", JSONArray(ROOM_NAMES))
             .put("docs", JSONArray().apply { docs.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("chars", it.chars).put("chunks", it.chunks.size).put("notes", it.notes.size).put("studied", it.studied).put("daily", it.daily).put("room", it.room)) } })
@@ -531,9 +531,11 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
 
     /** 밤에는 예약이, 낮에는 버튼이 부른다. 끝나면 [done]. */
     fun daily(manual: Boolean, minutes: Int = 60, web: (String) -> String = { Fetch.text(it) }, done: (Int) -> Unit = {}) {
+        if (!manual && !dailyOn) { done(0); return }
         if (manual && status != "ready") { toast("두뇌가 준비된 뒤에 할 수 있습니다."); return }
         if (manual) { pauseStudy = false; cancelled = false; set("studying", "새 소식을 받는 중") }
         ai.execute {
+            if (!manual && !dailyOn) { done(0); return@execute }
             val end = System.currentTimeMillis() + minutes * 60_000L; var made = 0
             try {
                 if (!manual) { pauseStudy = false; cancelled = false; set("studying", "새 소식을 받는 중") }
@@ -615,7 +617,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     /** 밤 공부가 끝나고 화면도 없으면 두뇌를 내려 메모리를 돌려준다. */
     fun rest() { ai.execute { brain.close(); liveKey = null; status = "asleep" } }
     fun wake() { if (status == "asleep") { status = "none"; boot() } }
-    val dailyOn get() = synchronized(lock) { settings.optBoolean("daily", true) }
+    val dailyOn get() = synchronized(lock) { settings.optBoolean("daily", false) }
 
     // ───────── 설정과 백업
 

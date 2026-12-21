@@ -106,7 +106,10 @@ class Voice(private val a: Activity, private val emit: (JSONObject) -> Unit) {
     private fun speak() {
         val m = mouth ?: return; val text = saying; if (text.isEmpty()) return
         val v = runCatching { m.voices }.getOrNull()?.filter { it.locale.language == "ko" && !it.isNetworkConnectionRequired && "notInstalled" !in it.features }?.maxByOrNull { it.quality }
-        if (v != null) m.voice = v else if (m.setLanguage(Locale.KOREAN) < 0) { fail("한국어 목소리가 없습니다. 휴대폰 설정에서 글자 읽어주기(TTS) 한국어를 받아 주세요."); return }
+        // Do not fall back to an online voice when private text is being read.
+        if (v == null || m.setVoice(v) != TextToSpeech.SUCCESS || m.voice?.isNetworkConnectionRequired != false) {
+            fail("기기 안에서 작동하는 한국어 목소리가 없습니다. 휴대폰 설정에서 오프라인 한국어 목소리를 설치해 주세요."); return
+        }
         m.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
             override fun onDone(id: String?) { if (id == "end") a.runOnUiThread { if (saying == text) mark("") } }

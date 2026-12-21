@@ -39,6 +39,14 @@ object CheomdanAiTest {
     }
 
     @JvmStatic fun main(a: Array<String>) {
+        test("자동 공부: 새 설치에서는 동의 전 시작하지 않는다") {
+            val x = App(dir()); yes(!x.j.dailyOn); var calls = 0; var completed = false
+            x.j.daily(false, web = { calls++; "<rss/>" }) { completed = true }; x.j.settle(); eq(calls, 0); yes(completed)
+            x.j.setOption("daily", "true"); yes(x.j.dailyOn); x.j.daily(false, web = { calls++; "<rss/>" }); x.j.settle(); yes(calls > 0)
+        }
+        test("자동 공부: 명시적으로 설정한 선택이 다시 열어도 유지된다") {
+            val d = dir(); val x = App(d); x.j.setOption("daily", "true"); val y = App(d); yes(y.j.dailyOn); y.j.setOption("daily", "false"); val z = App(d); yes(!z.j.dailyOn)
+        }
         test("응답 콜백: 완료 후 늦은 글은 무시") {
             val out = mutableListOf<String>(); val gate = ReplyGate({ out += it }, 50, 100, 20)
             gate.piece("정상"); gate.finish(); gate.piece("늦은 답"); gate.await(); eq(out, listOf("정상"))
@@ -207,7 +215,7 @@ object CheomdanAiTest {
         test("매일 공부 중 질문이 먼저, 두뇌 없이도 받아 두기, 쉬었다 깨기") {
             val many = "<rss>" + (1..3).joinToString("") { "<item><title>글 $it 제목입니다</title><link>https://k.kr/$it</link><description>장비 ${it}번은 온도 ${it * 10}도에서 구리 배선을 만드는 공정에 쓰인다.</description></item>" } + "</rss>"
             val x = App(dir()); x.brain.delay = 30; x.brain.script = { p -> if ("[할 일]" in p) List(20) { "- 장비 1번은 온도 10도에서 만든다.\n" } else listOf("먼저 답") }; x.j.daily(true, web = { many }); Thread.sleep(300); x.j.ask("안녕"); x.j.settle(); eq(x.msgs.last().getString("text"), "먼저 답"); eq(x.state.getString("status"), "ready")
-            val n = App(dir(), model = false); var called = false; n.j.daily(false, web = { many }) { called = true }; n.j.settle(); yes(called); eq(n.state.getJSONArray("docs").length(), 1); eq(n.state.getString("status"), "none")
+            val n = App(dir(), model = false); n.j.setOption("daily", "true"); var called = false; n.j.daily(false, web = { many }) { called = true }; n.j.settle(); yes(called); eq(n.state.getJSONArray("docs").length(), 1); eq(n.state.getString("status"), "none")
             x.j.rest(); x.j.settle(); yes(!x.brain.ready); x.j.wake(); x.j.settle(); eq(x.state.getString("status"), "ready")
         }
         test("시험: 빈칸 문제와 채점") {
