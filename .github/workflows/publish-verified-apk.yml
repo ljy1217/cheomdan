@@ -1,0 +1,21 @@
+name: Publish verified Cheomdan AI APK
+on:
+  push:
+    branches:
+      - apk-release/1.9.1
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble and verify original signed APK
+        run: |
+          cat distribution/cheomdan-ai-1.9.1.apk.part{00,01,02,03,04} > cheomdan-ai-1.9.1.apk
+          echo "5ebed05cb0567bfce7c65ad0c5b1533e29b7b7c989addce4dd790eb22e3e90a6  cheomdan-ai-1.9.1.apk" | sha256sum -c -
+      - name: Publish independent APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.9.1 cheomdan-ai-1.9.1.apk --repo ljy1217/cheomdan --target 449a6bffe8824015815d8ab9fabbf701d23fa04f --title "첨단 AI 1.9.1" --notes "독립 Android APK. 패키지 kr.cheomdan.ai. 기존 서명 APK의 SHA-256을 검증하여 게시했습니다. 휴대폰 실기 시험은 필요합니다." --latest
