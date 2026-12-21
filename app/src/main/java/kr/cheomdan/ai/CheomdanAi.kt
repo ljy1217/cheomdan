@@ -58,7 +58,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
         store = Store(root)
         settings = store.settings(); memories = store.memories(); unknowns = store.unknowns(); docs = store.loadDocs(); daily = store.daily(); quiz = store.quiz()
         reindex()
-        val first = store.chatList().optJSONObject(0)
+        val first = store.chatList(currentRoom()).optJSONObject(0)
         chatId = first?.getString("id") ?: newId()
         messages = if (first != null) store.chat(chatId) else emptyList()
         incoming.delete()
@@ -77,7 +77,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
         JSONObject().put("type", "state").put("status", status).put("detail", detail).put("gpu", onGpu)
             .put("owner", settings.optString("owner")).put("about", settings.optString("about")).put("useDocs", settings.optBoolean("useDocs", true)).put("aloud", settings.optBoolean("aloud", true))
             .put("backend", settings.optString("backend", "auto")).put("model", settings.optString("model")).put("lastBackup", settings.optLong("lastBackup"))
-            .put("note", fetchText).put("part", if (part.exists()) partPercent() else -1L).put("setup", settings.optBoolean("setup")).put("chat", chatId).put("chats", store.chatList())
+            .put("note", fetchText).put("part", if (part.exists()) partPercent() else -1L).put("setup", settings.optBoolean("setup")).put("chat", chatId).put("chats", store.chatList(currentRoom()))
             .put("memories", JSONArray().apply { memories.reversed().forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("fix", it.fix)) } })
             .put("unknowns", JSONArray().apply { unknowns.reversed().forEach { put(it.text) } })
             .put("dailyOn", settings.optBoolean("daily", false)).put("topics", JSONArray(topics())).put("topicCatalog", JSONArray(Feeds.topics)).put("report", daily.optJSONObject("report") ?: JSONObject.NULL).put("dailyLast", daily.optLong("last"))
@@ -221,11 +221,11 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     // ───────── 대화
 
     fun newChat() = guard { check(status != "tooling") { "도구 작업이 끝난 뒤 대화를 바꿔 주세요." }; if (status == "answering") { stop() }; synchronized(lock) { if (messages.isNotEmpty()) { chatId = newId(); messages = emptyList() } }; refresh() }
-    fun openChat(id: String) = guard { check(status != "tooling") { "도구 작업이 끝난 뒤 대화를 바꿔 주세요." }; if (status == "answering") stop(); synchronized(lock) { messages = store.chat(id); chatId = id }; refresh() }
+    fun openChat(id: String) = guard { check(status != "tooling") { "도구 작업이 끝난 뒤 대화를 바꿔 주세요." }; synchronized(lock) { check(store.chatRoom(id) == currentRoom()) { "현재 분야의 대화만 열 수 있습니다." }; if (status == "answering") stop(); messages = store.chat(id); chatId = id }; refresh() }
     fun deleteChat(id: String) = guard {
         check(status != "tooling") { "도구 작업이 끝난 뒤 대화를 지워 주세요." }
         if (status == "answering" && id == chatId) stop()
-        synchronized(lock) { store.deleteChat(id); if (id == chatId) { chatId = newId(); messages = emptyList() } }; refresh()
+        synchronized(lock) { check(store.chatRoom(id) == currentRoom()) { "현재 분야의 대화만 지울 수 있습니다." }; store.deleteChat(id); if (id == chatId) { chatId = newId(); messages = emptyList() } }; refresh()
     }
 
     fun currentRoom(): Int = settings.optInt("room", 0)
@@ -242,8 +242,14 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
         require(n in ROOM_NAMES.indices) { "잘못된 전문 분야입니다." }
         check(status !in setOf("answering", "studying", "testing", "tooling")) { "작업을 마치거나 멈춘 뒤 분야를 바꿔 주세요." }
         if (n != currentRoom()) {
-            save { put("room", n) }
-            newChat()
+            synchronized(lock) {
+                save { put("room", n) }
+                val first = store.chatList(n).optJSONObject(0)
+                chatId = first?.getString("id") ?: newId()
+                messages = if (first != null) store.chat(chatId) else emptyList()
+                liveKey = null
+            }
+            refresh()
         } else push()
     }
     fun moveDoc(id: String, room: Int) = guard {
@@ -268,7 +274,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             previous = status; previousDetail = detail
             id = chatId
             val next = messages + Msg("user", q, System.currentTimeMillis())
-            try { store.saveChat(id, next) } catch (e: Exception) { toast(say(e)); return false }
+            try { store.saveChat(id, next, currentRoom()) } catch (e: Exception) { toast(say(e)); return false }
             messages = next; cancelled = false; liveKey = null; status = "tooling"; detail = "도구 작업"
         }
         refresh()
@@ -282,7 +288,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
                     val out = if (cancelled) "결과 표시가 중단되었습니다. 이미 처리된 변경은 자동으로 되돌리지 않습니다. 상태를 확인하세요." else outcome.take(12000).ifBlank { "도구가 결과를 반환하지 않았습니다." }
                     if (chatId == id && messages.lastOrNull()?.role == "user" && messages.lastOrNull()?.text == q) {
                         val next = messages + Msg("assistant", out, System.currentTimeMillis(), stopped = cancelled)
-                        store.saveChat(id, next); messages = next
+                        store.saveChat(id, next, currentRoom()); messages = next
                     }
                 }
             } catch (t: Exception) { toast(say(t)); ok = false }
@@ -304,12 +310,12 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
         synchronized(lock) {
             val name = docs.firstOrNull { it.id == docId && !it.daily && inRoom(it) }?.name
             check(docId == null || name != null) { "현재 분야에서 열 수 없는 자료입니다." }
-            messages = messages + Msg("user", q, System.currentTimeMillis(), file = name)
-            id = chatId; store.saveChat(id, messages)
+            messages = messages + Msg("user", q, System.currentTimeMillis(), file = name, fileId = docId)
+            id = chatId; store.saveChat(id, messages, currentRoom())
         }
         Prompt.rememberRequest(q)?.let { addMemory(it) }
         if (docId == null && status == "ready" && docs.none { it.daily && newsNotes(q, it).isNotEmpty() } && Regex("(오늘|새로|최신|매일|요즘).{0,12}(소식|뉴스|공부한|배운)").containsMatchIn(q)) {
-            synchronized(lock) { messages = messages + Msg("assistant", "아직 공부한 새 소식이 없습니다. 왼쪽 위 ☰에서 '매일 공부'를 열고 '지금 공부하기'를 눌러 주세요. 몇 분 뒤에 다시 물어보시면 알려 드리겠습니다.", System.currentTimeMillis()); store.saveChat(id, messages) }
+            synchronized(lock) { messages = messages + Msg("assistant", "아직 공부한 새 소식이 없습니다. 왼쪽 위 ☰에서 '매일 공부'를 열고 '지금 공부하기'를 눌러 주세요. 몇 분 뒤에 다시 물어보시면 알려 드리겠습니다.", System.currentTimeMillis()); store.saveChat(id, messages, currentRoom()) }
             refresh(); return@guard
         }
         answer(id, docId)
@@ -318,16 +324,23 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     fun again() = guard {
         check(status == "ready") { "지금은 할 수 없습니다." }
         check(synchronized(lock) { messages.lastOrNull { it.role == "user" }?.text?.let(ToolCommand::parse) == null }) { "도구는 자동 반복하지 않습니다. 필요한 명령을 다시 보내 주세요." }
-        val id: String
+        val id: String; val previous: Msg?; val attached: String?
         synchronized(lock) {
-            if (messages.lastOrNull()?.role == "assistant") messages = messages.dropLast(1)
-            if (messages.lastOrNull()?.role != "user") return@guard
-            id = chatId; store.saveChat(id, messages); liveKey = null
+            previous = messages.lastOrNull()?.takeIf { it.role == "assistant" }
+            val next = if (previous != null) messages.dropLast(1) else messages
+            val q = next.lastOrNull()?.takeIf { it.role == "user" } ?: return@guard
+            // Prefer the exact stored identifier. Legacy duplicate filenames are ambiguous.
+            val matches = docs.filter { !it.daily && inRoom(it) && if (q.fileId != null) it.id == q.fileId else it.name == q.file }
+            check(q.file == null || matches.size == 1) { "원래 첨부 자료를 확인할 수 없습니다. 파일을 다시 선택해 주세요." }
+            attached = matches.singleOrNull()?.id; id = chatId
+            messages = next; liveKey = null
+            // The original response remains on disk until a successful replacement.
         }
-        answer(id, docs.firstOrNull { it.name == messages.last().file && !it.daily && inRoom(it) }?.id)
+        answer(id, attached, previous)
     }
 
-    private fun answer(id: String, docId: String?) {
+    private fun answer(id: String, docId: String?, previous: Msg? = null) {
+        val answerRoom = currentRoom()
         cancelled = false
         status = "answering"; refresh()
         ai.execute {
@@ -335,23 +348,34 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             val raw = StringBuilder(); var shown = ""; var error: String? = null; var looped = false
             var src = emptyList<Source>()
             try {
-                val reserve = if (context >= CONTEXT) 1100 else 400
+                val reserve = if (context >= CONTEXT) 1100 else 300
                 synchronized(lock) {
-                    val all = if (id == chatId) messages else store.chat(id)
+                    val all = if (id == chatId) messages else store.chat(id).let { if (previous != null && it.lastOrNull() == previous) it.dropLast(1) else it }
                     val q = all.last().text
-                    system = Prompt.system(settings.optString("owner"), Prompt.cut(settings.optString("about") + "\n현재 전문 분야: " + ROOM_NAMES[currentRoom().coerceIn(0, ROOM_NAMES.lastIndex)], 200), pickMemories(q, if (context >= CONTEXT) 900 else 250), today())
+                    val who = settings.optString("owner")
+                    val about = Prompt.cut(settings.optString("about") + "\n현재 전문 분야: " + ROOM_NAMES[answerRoom.coerceIn(0, ROOM_NAMES.lastIndex)], 200)
+                    system = if (context >= CONTEXT) Prompt.system(who, about, pickMemories(q, 900), today())
+                        else Prompt.compactSystem(who, about, pickMemories(q, 100), today())
                     val room = context - reserve - Prompt.tokens(system) - Prompt.tokens(q) - 100
-                    val (refs, s) = references(q, docId, minOf(room, if (context >= CONTEXT) 1500 else 350), all)
+                    // Only an explicit follow-up may quote a previous tool result. Never treat it as model instructions.
+                    val pastTool = all.getOrNull(all.size - 3)?.takeIf { it.role == "user" }?.let { ToolCommand.parse(it.text) }
+                    val lastResult = all.getOrNull(all.size - 2)?.takeIf { it.role == "assistant" && !it.stopped }
+                    val wantsToolResult = q.contains("직전 도구 결과") || (pastTool?.kind == ToolCommand.Kind.SEARCH && q.contains("검색 결과"))
+                    val toolResult = if (wantsToolResult && pastTool != null && lastResult != null && room > 100)
+                        Prompt.cut(lastResult.text, minOf(800, room - 70)) else null
+                    val refRoom = room - (toolResult?.let { Prompt.tokens(it) + 45 } ?: 0)
+                    val (refs, s) = references(q, docId, minOf(refRoom, if (context >= CONTEXT) 1500 else 350), all)
                     sources = s; src = s
-                    prompt = Prompt.question(q, refs)
+                    prompt = Prompt.question(q, refs, toolResult)
                     var left = context - reserve - Prompt.tokens(system) - Prompt.tokens(prompt) - 100
-                    check(left > -60) { "질문이 너무 깁니다. 짧게 줄여 주세요." }
+                    check(left >= 0) { "질문이 너무 깁니다. 짧게 줄여 주세요." }
                     // 최근 대화부터 들어갈 만큼만, 묻고 답한 짝을 맞춰 넣는다.
                     val h = ArrayDeque<Msg>(); val past = all.dropLast(1)
                     var i = past.size - 1
                     while (i >= 1) {
                         val a = past[i]; val u = past[i - 1]
                         if (a.role != "assistant" || u.role != "user") { i--; continue }
+                        if (a.stopped || ToolCommand.parse(u.text) != null) { i -= 2; continue }
                         val cost = Prompt.tokens(a.text) + Prompt.tokens(u.text) + 10
                         if (cost > left) break
                         left -= cost; h.addFirst(a); h.addFirst(u); i -= 2
@@ -371,16 +395,19 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
                     val now = System.currentTimeMillis()
                     if (now - lastEmit > 70) { lastEmit = now; emit(JSONObject().put("type", "piece").put("id", id).put("text", shown)) }
                 }
-                if (cancelled) liveKey = null else { liveKey = key; liveLength = turns + 1 }
+                if (cancelled || shown.isBlank()) liveKey = null else { liveKey = key; liveLength = turns + 1 }
             } catch (t: Throwable) { liveKey = null; if (!cancelled) error = say(t) }
             shown = shown.trim()
             guard {
                 synchronized(lock) {
                     // 답하는 동안 대화를 지웠으면 되살리지 않는다.
                     val current = if (id == chatId) messages else store.chat(id)
-                    if (shown.isNotEmpty() && current.lastOrNull()?.role == "user") {
-                        val l = current + Msg("assistant", shown, System.currentTimeMillis(), src, stopped = cancelled && !looped)
-                        store.saveChat(id, l); if (id == chatId) messages = l
+                    if (previous != null && (error != null || (cancelled && !looped) || shown.isEmpty())) {
+                        liveKey = null
+                        if (id == chatId && current.lastOrNull()?.role == "user") messages = current + previous
+                    } else if (shown.isNotEmpty() && current.lastOrNull()?.role == "user") {
+                        val l = current + Msg("assistant", shown, System.currentTimeMillis(), src, stopped = (cancelled && !looped) || error != null)
+                        store.saveChat(id, l, answerRoom); if (id == chatId) messages = l
                     } else liveKey = null
                 }
             }
@@ -702,7 +729,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             settings = store.settings(); keep.forEach { (k, v) -> if (v != null) settings.put(k, v) else settings.remove(k) }
             settings.put("setup", true); store.saveSettings(settings)
             memories = store.memories(); unknowns = store.unknowns(); docs = store.loadDocs(); daily = store.daily(); quiz = store.quiz(); reindex()
-            val first = store.chatList().optJSONObject(0)
+            val first = store.chatList(currentRoom()).optJSONObject(0)
             chatId = first?.getString("id") ?: newId(); messages = if (first != null) store.chat(chatId) else emptyList(); liveKey = null
             n
         }

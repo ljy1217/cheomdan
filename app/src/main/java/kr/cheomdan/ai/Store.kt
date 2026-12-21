@@ -7,7 +7,7 @@ import java.io.FileOutputStream
 import java.util.UUID
 
 data class Source(val doc: String, val chunk: Int, val name: String)
-data class Msg(val role: String, val text: String, val time: Long, val sources: List<Source> = emptyList(), val stopped: Boolean = false, val file: String? = null)
+data class Msg(val role: String, val text: String, val time: Long, val sources: List<Source> = emptyList(), val stopped: Boolean = false, val file: String? = null, val fileId: String? = null)
 data class Memory(val id: String, val text: String, val time: Long, val fix: Boolean = false)
 data class Unknown(val text: String, val time: Long)
 data class Note(val text: String, val chunk: Int)
@@ -78,17 +78,19 @@ class Store(val root: File) {
         JSONObject(s).getJSONArray("messages").objects().map { m ->
             Msg(m.getString("role"), m.getString("text"), m.optLong("time"),
                 (m.optJSONArray("sources") ?: JSONArray()).objects().map { Source(it.getString("doc"), it.getInt("chunk"), it.getString("name")) },
-                m.optBoolean("stopped"), if (m.has("file")) m.getString("file") else null)
+                m.optBoolean("stopped"), if (m.has("file")) m.getString("file") else null, m.optString("fileId").ifBlank { null })
         }
     }
-    fun saveChat(id: String, l: List<Msg>) = write(chatFile(id), JSONObject()
+    fun chatRoom(id: String): Int? = read(chatFile(id), null as Int?) { s -> roomOf(JSONObject(s)) }
+    private fun roomOf(o: JSONObject): Int = o.optInt("room", 0).also { require(it in 0..11) }
+    fun saveChat(id: String, l: List<Msg>, room: Int = 0) = write(chatFile(id), JSONObject().put("room", room.also { require(it in 0..11) })
         .put("title", title(l)).put("time", l.lastOrNull()?.time ?: System.currentTimeMillis())
         .put("messages", JSONArray().apply { l.forEach { put(msgJson(it)) } }).toString())
     fun deleteChat(id: String) { chatFile(id).delete() }
-    fun chatList(): JSONArray = JSONArray().apply {
+    fun chatList(room: Int? = null): JSONArray = JSONArray().apply {
         (chats.listFiles { f -> f.name.endsWith(".json") } ?: emptyArray()).mapNotNull { f ->
-            read(f, null as JSONObject?) { s -> JSONObject(s).let { JSONObject().put("id", f.name.removeSuffix(".json")).put("title", it.getString("title")).put("time", it.getLong("time")) } }
-        }.sortedByDescending { it.getLong("time") }.forEach { put(it) }
+            read(f, null as JSONObject?) { s -> JSONObject(s).let { JSONObject().put("id", f.name.removeSuffix(".json")).put("title", it.getString("title")).put("time", it.getLong("time")).put("room", roomOf(it)) } }
+        }.filter { room == null || it.getInt("room") == room }.sortedByDescending { it.getLong("time") }.forEach { put(it) }
     }
 
     // 자료
@@ -111,6 +113,7 @@ class Store(val root: File) {
         fun title(l: List<Msg>) = l.firstOrNull { it.role == "user" }?.text?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.take(40) ?: "새 대화"
         fun msgJson(m: Msg): JSONObject = JSONObject().put("role", m.role).put("text", m.text).put("time", m.time).put("stopped", m.stopped).apply {
             if (m.file != null) put("file", m.file)
+            if (m.fileId != null) put("fileId", m.fileId)
             if (m.sources.isNotEmpty()) put("sources", JSONArray().apply { m.sources.forEach { put(JSONObject().put("doc", it.doc).put("chunk", it.chunk).put("name", it.name)) } })
         }
     }

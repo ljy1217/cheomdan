@@ -1,7 +1,7 @@
 name: Cheomdan AI core verification
 on:
   push:
-    branches: ['development/cheomdan-ai-research-*', 'development/cheomdan-ai-tools-*', 'development/cheomdan-ai-hardening-*']
+    branches: ['development/cheomdan-ai-research-*', 'development/cheomdan-ai-tools-*', 'development/cheomdan-ai-hardening-*', 'development/cheomdan-ai-dialogue-*']
   workflow_dispatch:
 permissions:
   contents: read

@@ -40,11 +40,12 @@ internal object BackupValidation {
                 }
             }
             path.startsWith("chats/") -> JSONObject(json).let { o ->
-                text(o,"title"); number(o,"time")
+                text(o,"title"); number(o,"time"); optionalNumber(o,"room"); if(o.optLong("room") !in 0L..11L) fail()
                 each(array(o,"messages")) { m ->
                     if (text(m,"role") !in setOf("user","assistant")) fail()
                     text(m,"text"); optionalNumber(m,"time"); optionalBool(m,"stopped")
                     if (m.has("file")) text(m,"file")
+                    if (m.has("fileId")) { if (!text(m,"fileId").matches(Regex("[A-Za-z0-9-]{1,64}"))) fail() }
                     if (m.has("sources")) each(array(m,"sources")) { text(it,"name"); text(it,"doc"); if(number(it,"chunk") < 0) fail() }
                 }
             }
