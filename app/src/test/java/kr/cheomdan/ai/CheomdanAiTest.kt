@@ -39,6 +39,36 @@ object CheomdanAiTest {
     }
 
     @JvmStatic fun main(a: Array<String>) {
+        test("명시적 도구: 일반 대화와 외부 문장은 도구 실행 안 됨") {
+            eq(ToolCommand.parse("파일을 분석하고 싶어요"), null)
+            eq(ToolCommand.parse("/실행 print 2+3*4")?.kind, ToolCommand.Kind.PROGRAM)
+            eq(ToolCommand.parse("/검색")?.kind, ToolCommand.Kind.INVALID)
+            eq(ToolCommand.parse("인터넷 검색: 양자")?.argument, "양자")
+        }
+        test("두뇌 없이 실제 도구 결과 저장 및 재시작 유지") {
+            val x = App(dir(), model=false)
+            yes(x.j.runTool("/실행 print 2+3*4", { ProgramTools.run("print 2+3*4") })); x.j.settle()
+            yes(x.msgs.last().getString("text").contains("14"))
+            eq(x.state.optString("status"), "none")
+            yes(x.brain.prompts.isEmpty())
+            val y = App(x.dir, model=false); y.j.refresh(); yes(y.msgs.last().getString("text").contains("14"))
+        }
+        test("자료 열람 도구: 다른 방 차단 및 선택 방 변경 방지") {
+            val x = App(dir(), model=false); x.j.setRoom(1)
+            yes(x.j.addDoc("보고.txt", "보안 연구 원문입니다.") != null)
+            yes(x.j.runTool("/파일읽기 보고.txt", { x.j.documentRead("보고.txt") })); x.j.settle()
+            yes(x.msgs.last().getString("text").contains("보안 연구"))
+            x.j.setRoom(2); x.j.settle()
+            yes(!x.j.documentRead("보고.txt").contains("보안 연구"))
+            eq(x.j.addDoc("다른.txt", "비밀 자료", 1), null)
+        }
+        test("도구 실패는 성공으로 위장하지 않는다") {
+            val x = App(dir(), model=false)
+            yes(x.j.runTool("/도구", { error("시험 오류") })); x.j.settle()
+            yes(x.msgs.last().getString("text").contains("도구 실패"))
+            eq(x.state.optString("status"), "none")
+        }
+
         test("세계 연구: 11개 선택 주제와 공식 출처 연결, 기본 수집 범위 유지") {
             eq(Feeds.topics.size, 11); eq(Feeds.sources.map { it.topic }.toSet(), Feeds.topics.toSet())
             eq(Feeds.sources.map { it.url }.distinct().size, Feeds.sources.size)

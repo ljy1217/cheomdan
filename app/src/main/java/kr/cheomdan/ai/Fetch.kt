@@ -84,16 +84,17 @@ class Fetch(private val address: String, private val https: Boolean = true) {
 
     companion object {
         /** 글 한 쪽 받기. https만, 3MB까지만. */
-        fun text(address: String, https: Boolean = true): String {
+        fun text(address: String, https: Boolean = true, allowedHost: String? = null): String {
             var url = URL(address)
             repeat(6) {
                 if (https && url.protocol != "https") throw IOException("안전하지 않은 주소")
+                if (allowedHost != null && (url.protocol != "https" || !url.host.equals(allowedHost, ignoreCase = true) || url.userInfo != null || url.port !in setOf(-1,443))) throw IOException("허용되지 않은 검색 주소")
                 val c = url.openConnection() as HttpURLConnection
                 try {
                     c.instanceFollowRedirects = false; c.connectTimeout = 15_000; c.readTimeout = 20_000
                     c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) CheomdanAi/1"); c.setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, */*")
                     val code = c.responseCode
-                    if (code in 300..399) { url = URL(url, c.getHeaderField("Location") ?: throw IOException("주소 바뀜")); return@repeat }
+                    if (code in 300..399) { if (allowedHost != null) throw IOException("검색 주소 변경을 거부했습니다."); url = URL(url, c.getHeaderField("Location") ?: throw IOException("주소 바뀜")); return@repeat }
                     if (code != 200) throw IOException("거절 $code")
                     val b = c.inputStream.use { it.readLimited(3 * 1024 * 1024, "너무 큼") }
                     val head = String(b, 0, minOf(200, b.size), Charsets.ISO_8859_1) + c.contentType.orEmpty()

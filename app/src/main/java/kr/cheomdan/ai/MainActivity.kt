@@ -67,6 +67,8 @@ class MainActivity : Activity() {
     private val bridgeThread = HandlerThread("cheomdan-ui").apply { start() }
     @Volatile private var port: WebMessagePort? = null
     private var shareDialog: AlertDialog? = null
+    private var commandDialog: AlertDialog? = null
+    private var pendingDocRoom: Int? = null
     private fun closePort() { val p = port; port = null; runCatching { p?.close() } }
     private fun connectPort(v: WebView) {
         closePort()
@@ -126,12 +128,14 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
+        if (code == NOTIFY) { Home.io.execute { ReminderJob.schedule(this) }; toast(if (ReminderJob.notificationsAllowed(this)) "알림 권한이 허용되었습니다." else "알림이 꺼져 있습니다. 예약 목록에서 확인하세요."); return }
         if (code != MIC) return
         if (r.firstOrNull() == PackageManager.PERMISSION_GRANTED) voice.listen()
         else show(JSONObject().put("type", "listenEnd").put("text", "마이크를 허용해야 말로 할 수 있습니다. 키보드의 마이크를 쓰셔도 됩니다."))
     }
+    override fun onResume() { super.onResume(); Home.io.execute { ReminderJob.schedule(this) } }
     override fun onStop() { voice.leave(); super.onStop() }
-    override fun onDestroy() { shareDialog?.dismiss(); closePort(); bridgeThread.quitSafely(); voice.close(); if (Home.screen === this) Home.screen = null; super.onDestroy() }
+    override fun onDestroy() { shareDialog?.dismiss(); commandDialog?.dismiss(); closePort(); bridgeThread.quitSafely(); voice.close(); if (Home.screen === this) Home.screen = null; super.onDestroy() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); shared(i) }
 
     @Deprecated("안드로이드 구버전 호환") override fun onBackPressed() {
@@ -140,7 +144,7 @@ class MainActivity : Activity() {
 
     fun show(e: JSONObject) {
         if (e.optString("type") == "state") {
-            val work = e.optString("status") in setOf("testing", "fetching", "copying", "opening", "answering", "studying")
+            val work = e.optString("status") in setOf("testing", "fetching", "copying", "opening", "answering", "studying", "tooling")
             if (work) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         runCatching { port?.postMessage(WebMessage(e.toString())) }
@@ -158,7 +162,7 @@ class MainActivity : Activity() {
                 }
                 "exam" -> j.exam()
                 "openUrl" -> { val u = Uri.parse(a.getString("url")); if (u.scheme == "https") runOnUiThread { start(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE), 0) } }
-                "ask" -> j.ask(a.getString("text"), a.optString("doc").ifEmpty { null })
+                "ask" -> { val text = a.getString("text"); val cmd = ToolCommand.parse(text); if (cmd == null) j.ask(text, a.optString("doc").ifEmpty { null }) else dispatchTool(j, text, cmd) }
                 "stop" -> j.stop()
                 "again" -> j.again()
                 "newChat" -> j.newChat()
@@ -198,6 +202,54 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Native confirmation for operations sending data outside the device or enabling automation. */
+    private fun confirmTool(title: String, message: String, action: () -> Unit) = runOnUiThread {
+        if (isFinishing || isDestroyed || commandDialog != null) return@runOnUiThread
+        commandDialog = AlertDialog.Builder(this).setTitle(title).setMessage(message)
+            .setNegativeButton("취소", null).setPositiveButton("확인") { _, _ -> action() }
+            .create().apply { setOnDismissListener { commandDialog = null }; show() }
+    }
+
+    private fun dispatchTool(j: CheomdanAi, text: String, cmd: ToolCommand) {
+        val a = cmd.argument
+        fun run(op: () -> String, after: (() -> Unit)? = null) { j.runTool(text, op, after) }
+        when (cmd.kind) {
+            ToolCommand.Kind.HELP, ToolCommand.Kind.INVALID -> run({ ToolCommand.help })
+            ToolCommand.Kind.FILE_PICK -> run({ "파일 선택 요청입니다. 선택 후 저장된 파일은 /파일목록에서 확인하세요." }, { pick(DOC) })
+            ToolCommand.Kind.FILE_LIST -> run({ j.documentList() })
+            ToolCommand.Kind.FILE_READ -> run({ j.documentRead(a) })
+            ToolCommand.Kind.PROGRAM -> run({ ProgramTools.run(a) })
+            ToolCommand.Kind.SEARCH -> {
+                if (a.length > 160) { run({ "검색어는 160자까지 입력하세요." }); return }
+                confirmTool("인터넷 검색", "한국어 위키백과로 다음 검색어만 보냅니다.\n\n$a") { run({ ResearchTools.search(a) }) }
+            }
+            ToolCommand.Kind.REMINDER_LIST -> run({ ReminderJob.store(this).list() })
+            ToolCommand.Kind.REMINDER_CANCEL -> run({ ReminderJob.store(this).cancel(a) + if (ReminderJob.schedule(this)) "\n예약 일정 갱신 요청 완료." else "\n일정 갱신 실패. 앱을 다시 여세요." })
+            ToolCommand.Kind.REMINDER_ADD -> run({
+                val result = ReminderJob.store(this).add(a)
+                if (result.startsWith("예약 저장 완료")) {
+                    val scheduled = ReminderJob.schedule(this)
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                        runOnUiThread { if (!isFinishing && !isDestroyed) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFY) }
+                    result + (if (scheduled) "\n시스템 일정 등록 요청 완료. 시각은 보장되지 않습니다." else "\n시스템 일정 등록 실패. 앱을 다시 여세요.") +
+                        (if (ReminderJob.notificationsAllowed(this)) "" else "\n알림 허용 필요. 예약 기록은 앱에 보관됩니다.")
+                } else result
+            })
+            ToolCommand.Kind.DAILY_STATUS -> { val state = j.state(); run({ DailyTools.status(state) }) }
+            ToolCommand.Kind.DAILY_TOPICS -> run({ val topics = DailyTools.topics(a); j.setOption("topics", topics.joinToString(",")); val actual = j.state().optJSONArray("topics"); if (actual != null && topics.all { t -> (0 until actual.length()).any { actual.optString(it) == t } }) "연구 분야 저장: " + topics.joinToString(", ") else "연구 분야 저장 확인 실패." })
+            ToolCommand.Kind.DAILY_START -> {
+                if (j.state().optString("status") != "ready") { run({ "매일 공부는 모델 연결 후 시작할 수 있습니다. /공부상태에서 확인하세요." }); return }
+                if (getSystemService(ConnectivityManager::class.java).activeNetwork == null) { run({ "인터넷 연결이 없습니다." }); return }
+                confirmTool("매일 공부", "등록된 공개 연구 출처를 수집합니다. 모델이 준비되어 있어야 합니다.") { run({ "공부 시작 요청입니다. 실제 수집·노트 결과는 /공부상태에서 확인하세요." }, { j.daily(true) }) }
+            }
+            ToolCommand.Kind.DAILY_AUTO -> when (a) {
+                "켜기" -> confirmTool("자동 공부 켜기", "충전 및 와이파이 조건에서 공개 자료를 수집하도록 예약합니다. 재부팅한 뒤 앱을 열어야 합니다.") { run({ j.setOption("daily","true"); val r = Night.plan(this); if (j.dailyOn && r.isSuccess) "자동 공부 설정 켜짐. 시스템 예약 요청 완료. 실제 연구 결과는 /공부상태에서 확인하세요." else "자동 연구 예약 실패. 설정을 확인하세요." }) }
+                "끄기" -> run({ j.setOption("daily","false"); Night.cancel(this); if (!j.dailyOn) "자동 공부를 껐습니다." else "설정 변경에 실패했습니다." })
+                else -> run({ "/자동공부 켜기 또는 /자동공부 끄기 를 입력하세요." })
+            }
+        }
+    }
+
     /** 대화나 기억의 내용은 넣지 않는다. */
     private fun diagnose(j: CheomdanAi): String = buildString {
         val am = getSystemService(ActivityManager::class.java); val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
@@ -211,7 +263,7 @@ class MainActivity : Activity() {
     }
 
     private fun start(i: Intent, code: Int) { try { startActivityForResult(i, code) } catch (_: Exception) { toast("이 일을 할 앱을 찾지 못했습니다.") } }
-    private fun pick(code: Int) = runOnUiThread { start(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")), code) }
+    private fun pick(code: Int) = runOnUiThread { if (code in setOf(DOC, CHAT_DOC)) pendingDocRoom = Home.ai(this).currentRoom(); start(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")), code) }
 
     private fun info(u: Uri): Pair<String, Long> = contentResolver.query(u, null, null, null, null)?.use { c ->
         if (!c.moveToFirst()) return@use null
@@ -222,11 +274,12 @@ class MainActivity : Activity() {
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         val u = data?.data; if (result != RESULT_OK || u == null || u.scheme != "content") return
         val j = Home.ai(this)
+        val selectedRoom = pendingDocRoom; if (code in setOf(DOC, CHAT_DOC)) pendingDocRoom = null
         Home.io.execute {
             try {
                 when (code) {
                     MODEL -> { val (n, s) = info(u); j.importModel(n, s, filesDir.usableSpace) { contentResolver.openInputStream(u) ?: error("파일을 열지 못했습니다.") } }
-                    DOC, CHAT_DOC -> { val (n, _) = info(u); val id = j.addDoc(n, read(u, n)); if (id != null && code == CHAT_DOC) runOnUiThread { show(JSONObject().put("type", "attach").put("id", id).put("name", n)) } }
+                    DOC, CHAT_DOC -> { val (n, _) = info(u); val id = j.addDoc(n, read(u, n), selectedRoom); if (id != null && code == CHAT_DOC) runOnUiThread { show(JSONObject().put("type", "attach").put("id", id).put("name", n)) } }
                     SAVE -> { val b = j.backup(backupPassword); backupPassword = ""; (contentResolver.openOutputStream(u, "wt") ?: error("파일을 만들지 못했습니다.")).use { it.write(b) }; j.backupDone() }
                     LOAD -> { val b = contentResolver.openInputStream(u)!!.use { it.readLimited(300 * 1024 * 1024, "백업 파일이 너무 큽니다.") }; pending = b; runOnUiThread { show(JSONObject().put("type", "restore").put("locked", Backup.isLocked(b))) } }
                 }
@@ -273,7 +326,7 @@ class MainActivity : Activity() {
     private companion object {
         const val APP_ORIGIN = "https://cheomdan-ai.invalid"
         const val APP_URL = "$APP_ORIGIN/"
-        const val MODEL = 1; const val DOC = 2; const val CHAT_DOC = 3; const val SAVE = 4; const val LOAD = 5; const val MIC = 6
+        const val MODEL = 1; const val DOC = 2; const val CHAT_DOC = 3; const val SAVE = 4; const val LOAD = 5; const val MIC = 6; const val NOTIFY = 7
         val LINKS = mapOf("e4b" to "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm?download=true", "e2b" to (CheomdanAi.BRAIN_URL + "?download=true"))
     }
 }

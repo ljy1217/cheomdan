@@ -23,11 +23,15 @@ fetch kotlin-script-runtime.jar "$M/org/jetbrains/kotlin/kotlin-script-runtime/2
 fetch kotlin-stdlib.jar "$M/org/jetbrains/kotlin/kotlin-stdlib/2.4.0/kotlin-stdlib-2.4.0.jar" ccb14ff83fabcb11458b798dbc9824748ccdffeec79c9aba789e6ed1cda86b1c
 fetch litert.aar "$G/com/google/ai/edge/litertlm/litertlm-android/0.19.1/litertlm-android-0.19.1.aar" 341f66349ac962e0b6733b8da419b045a4834fca2f7db0bd13e049ce1cfcca72
 unzip -p "$J/litert.aar" classes.jar > "$J/litert.jar"
-A="$ROOT/app/src/main/java/kr/cheomdan/ai"; T="$ROOT/app/src/test/java/kr/cheomdan/ai/CheomdanAiTest.kt"
+A="$ROOT/app/src/main/java/kr/cheomdan/ai"; T="$ROOT/app/src/test/java/kr/cheomdan/ai"
 java -Xmx2g -cp "$J/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 \
   -classpath "$J/kotlin-stdlib.jar:$J/litert.jar:$J/coroutines.jar:$J/json.jar:$J/annotations.jar" \
-  -d "$W/classes" "$A"/{Brain,CheomdanAi,Dictation,Feeds,Fetch,Files,Prompt,Search,Store}.kt "$T"
-for i in 1 2; do java -cp "$W/classes:$J/kotlin-stdlib.jar:$J/json.jar" kr.cheomdan.ai.CheomdanAiTest; done
+  -d "$W/classes" "$A"/{Brain,CheomdanAi,Dictation,Feeds,Fetch,Files,Prompt,Search,Store,ToolCommand,DocumentTools,ProgramTools,ResearchTools,DailyTools,ReminderTools}.kt "$T"/*.kt
+for i in 1 2; do
+  for test in CheomdanAiTest DocumentToolsTest ProgramToolsTest ResearchToolsTest DailyToolsTest ReminderToolsTest; do
+    java -cp "$W/classes:$J/kotlin-stdlib.jar:$J/json.jar" "kr.cheomdan.ai.$test"
+  done
+done
 python3 - "$ROOT/app/src/main/assets/ui.html" "$W/ui.js" <<'PYCODE'
 import re,sys,pathlib
 html=pathlib.Path(sys.argv[1]).read_text()

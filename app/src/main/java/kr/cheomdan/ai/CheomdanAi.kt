@@ -90,7 +90,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     private fun toast(t: String) = emit(JSONObject().put("type", "toast").put("text", t))
     private fun set(s: String, d: String = "") { status = s; detail = d; push() }
     fun refresh() { push(); pushChat() }
-    val busy get() = status == "answering" || status == "studying" || status == "copying" || status == "opening" || status == "fetching" || status == "testing"
+    val busy get() = status == "answering" || status == "studying" || status == "copying" || status == "opening" || status == "fetching" || status == "testing" || status == "tooling"
 
     private fun guard(block: () -> Unit) { try { block() } catch (t: Throwable) { toast(say(t)) } }
     private fun say(t: Throwable): String = when (t) {
@@ -220,9 +220,10 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
 
     // ───────── 대화
 
-    fun newChat() = guard { if (status == "answering") { stop() }; synchronized(lock) { if (messages.isNotEmpty()) { chatId = newId(); messages = emptyList() } }; refresh() }
-    fun openChat(id: String) = guard { if (status == "answering") stop(); synchronized(lock) { messages = store.chat(id); chatId = id }; refresh() }
+    fun newChat() = guard { check(status != "tooling") { "도구 작업이 끝난 뒤 대화를 바꿔 주세요." }; if (status == "answering") { stop() }; synchronized(lock) { if (messages.isNotEmpty()) { chatId = newId(); messages = emptyList() } }; refresh() }
+    fun openChat(id: String) = guard { check(status != "tooling") { "도구 작업이 끝난 뒤 대화를 바꿔 주세요." }; if (status == "answering") stop(); synchronized(lock) { messages = store.chat(id); chatId = id }; refresh() }
     fun deleteChat(id: String) = guard {
+        check(status != "tooling") { "도구 작업이 끝난 뒤 대화를 지워 주세요." }
         if (status == "answering" && id == chatId) stop()
         synchronized(lock) { store.deleteChat(id); if (id == chatId) { chatId = newId(); messages = emptyList() } }; refresh()
     }
@@ -239,7 +240,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     }
     fun setRoom(n: Int) = guard {
         require(n in ROOM_NAMES.indices) { "잘못된 전문 분야입니다." }
-        check(status !in setOf("answering", "studying", "testing")) { "작업을 마치거나 멈춘 뒤 분야를 바꿔 주세요." }
+        check(status !in setOf("answering", "studying", "testing", "tooling")) { "작업을 마치거나 멈춘 뒤 분야를 바꿔 주세요." }
         if (n != currentRoom()) {
             save { put("room", n) }
             newChat()
@@ -254,6 +255,46 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
         push()
     }
 
+    fun documentList(): String = synchronized(lock) { DocumentTools.list(docs, currentRoom()) }
+    fun documentRead(selector: String): String = synchronized(lock) { DocumentTools.read(docs, currentRoom(), selector) }
+
+    /** Only the native user-command dispatcher calls this. The model is never allowed to execute a tool. */
+    fun runTool(text: String, operation: () -> String, after: (() -> Unit)? = null): Boolean {
+        val q = text.trim()
+        if (q.length !in 1..4000 || ToolCommand.parse(q) == null) { toast("올바른 도구 명령을 입력해 주세요."); return false }
+        val id: String; val previous: String; val previousDetail: String
+        synchronized(lock) {
+            if (busy || status == "asleep") { toast("지금 작업 중입니다. 끝난 뒤 다시 보내 주세요."); return false }
+            previous = status; previousDetail = detail
+            id = chatId
+            val next = messages + Msg("user", q, System.currentTimeMillis())
+            try { store.saveChat(id, next) } catch (e: Exception) { toast(say(e)); return false }
+            messages = next; cancelled = false; liveKey = null; status = "tooling"; detail = "도구 작업"
+        }
+        refresh()
+        ai.execute {
+            var ok = false
+            val outcome = try {
+                if (cancelled) "도구 실행을 취소했습니다." else operation().also { ok = true }
+            } catch (t: Exception) { "도구 실패: " + say(t) }
+            try {
+                synchronized(lock) {
+                    val out = if (cancelled) "결과 표시가 중단되었습니다. 이미 처리된 변경은 자동으로 되돌리지 않습니다. 상태를 확인하세요." else outcome.take(12000).ifBlank { "도구가 결과를 반환하지 않았습니다." }
+                    if (chatId == id && messages.lastOrNull()?.role == "user" && messages.lastOrNull()?.text == q) {
+                        val next = messages + Msg("assistant", out, System.currentTimeMillis(), stopped = cancelled)
+                        store.saveChat(id, next); messages = next
+                    }
+                }
+            } catch (t: Exception) { toast(say(t)); ok = false }
+            finally {
+                synchronized(lock) { if (status == "tooling") { status = previous; detail = previousDetail } }
+                refresh()
+            }
+            if (ok && !cancelled) after?.let { runCatching(it).onFailure { e -> toast(say(e)) } }
+        }
+        return true
+    }
+
     fun ask(text: String, docId: String? = null) = guard {
         val q = text.trim(); if (q.isEmpty()) return@guard
         check(q.length <= 4000) { "질문이 너무 깁니다. 긴 글은 + 버튼으로 자료에 넣어 주세요." }
@@ -261,7 +302,8 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
         else check(status == "ready") { if (status == "answering") "답하는 중입니다." else "먼저 두뇌(모델)를 연결해 주세요." }
         val id: String
         synchronized(lock) {
-            val name = docs.firstOrNull { it.id == docId }?.name
+            val name = docs.firstOrNull { it.id == docId && !it.daily && inRoom(it) }?.name
+            check(docId == null || name != null) { "현재 분야에서 열 수 없는 자료입니다." }
             messages = messages + Msg("user", q, System.currentTimeMillis(), file = name)
             id = chatId; store.saveChat(id, messages)
         }
@@ -275,13 +317,14 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
 
     fun again() = guard {
         check(status == "ready") { "지금은 할 수 없습니다." }
+        check(synchronized(lock) { messages.lastOrNull { it.role == "user" }?.text?.let(ToolCommand::parse) == null }) { "도구는 자동 반복하지 않습니다. 필요한 명령을 다시 보내 주세요." }
         val id: String
         synchronized(lock) {
             if (messages.lastOrNull()?.role == "assistant") messages = messages.dropLast(1)
             if (messages.lastOrNull()?.role != "user") return@guard
             id = chatId; store.saveChat(id, messages); liveKey = null
         }
-        answer(id, docs.firstOrNull { it.name == messages.last().file }?.id)
+        answer(id, docs.firstOrNull { it.name == messages.last().file && !it.daily && inRoom(it) }?.id)
     }
 
     private fun answer(id: String, docId: String?) {
@@ -362,7 +405,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
 
     fun diagnosis() = "상태 $status · $detail\n두뇌 ${settings.optString("model")} · 크기 ${model.length()} · GPU $onGpu · GPU제외 ${settings.optBoolean("gpuBad")} · 창 $context\n속도 $speed\n열기 오류 $openError\n받기 ${part.length() / 1_000_000}MB · $fetchText\n${fetchLog.joinToString("\n")}\n기억 ${memories.size} 자료 ${docs.size}"
 
-    fun stop() { cancelled = true; pauseStudy = true; brain.cancel() }
+    fun stop() { cancelled = true; pauseStudy = true; if (status != "tooling") brain.cancel() }
 
     /** 적으면 전부, 많으면 고쳐 준 것·관련 있는 것·최근 것 순서로 고른다. */
     internal fun pickMemories(q: String, max: Int): List<Memory> {
@@ -388,7 +431,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             }
             if (refs.isNotEmpty()) return refs to src
         }
-        val allow: ((Int) -> Boolean)? = docId?.let { d -> { i: Int -> entries[i].doc.id == d } } ?: ({ i: Int -> inRoomChunk(entries[i].doc, entries[i].chunk) })
+        val allow: ((Int) -> Boolean)? = docId?.let { d -> { i: Int -> entries[i].doc.id == d && inRoomChunk(entries[i].doc, entries[i].chunk) } } ?: ({ i: Int -> inRoomChunk(entries[i].doc, entries[i].chunk) })
         var hits = index.search(q, 12, if (docId != null) 0.2 else 0.4, allow)
         // "그건 왜 그래?"처럼 짧은 이어묻기는 앞 질문까지 합쳐 찾는다.
         if (hits.isEmpty() && docId == null && Tokens.of(q, true).size < 6) {
@@ -397,7 +440,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
         }
         val picks = LinkedHashSet<Pair<Doc, Int>>()
         hits.forEach { h -> entries[h.index].let { picks += it.doc to it.chunk } }
-        if (docId != null) docs.firstOrNull { it.id == docId }?.let { d -> d.chunks.indices.forEach { if (picks.size < 12) picks += d to it } }
+        if (docId != null) docs.firstOrNull { it.id == docId }?.let { d -> d.chunks.indices.forEach { if (picks.size < 12 && inRoomChunk(d,it)) picks += d to it } }
         val refs = ArrayList<String>(); val src = ArrayList<Source>(); var left = room
         for ((d, c) in picks) {
             val t = "(${d.name.take(40)}) ${Feeds.withoutLink(d.chunks[c])}"; val cost = Prompt.tokens(t) + 6
@@ -418,7 +461,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     }
 
     fun source(doc: String, chunk: Int) = synchronized(lock) {
-        val d = docs.firstOrNull { it.id == doc }
+        val d = docs.firstOrNull { it.id == doc && inRoomChunk(it, chunk) }
         emit(JSONObject().put("type", "source").put("name", d?.name ?: "지운 자료").put("text", d?.chunks?.getOrNull(chunk) ?: "이 자료는 지워졌습니다."))
     }
 
@@ -445,11 +488,12 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     // ───────── 자료와 공부
 
     /** 넣은 자료의 id를 돌려준다. */
-    fun addDoc(name: String, text: String): String? {
+    fun addDoc(name: String, text: String, expectedRoom: Int? = null): String? {
         var id: String? = null
         guard {
             val chunks = DocText.chunks(DocText.clean(text))
             synchronized(lock) {
+                check(expectedRoom == null || expectedRoom == currentRoom()) { "선택한 분야가 변경됐습니다. 파일을 다시 선택하세요." }
                 check(docs.sumOf { it.chars } + text.length <= 3_000_000) { "자료가 가득 찼습니다(모두 합쳐 300만 자). 안 쓰는 자료를 지워 주세요." }
                 docs.firstOrNull { it.name == name && it.chunks == chunks && inRoom(it) }?.let { id = it.id; toast("이미 있는 자료입니다."); return@guard }
                 val d = Doc(newId(), name.take(120), System.currentTimeMillis(), chunks, emptyList(), 0, room = currentRoom())
@@ -537,11 +581,11 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
 
     /** 밤에는 예약이, 낮에는 버튼이 부른다. 끝나면 [done]. */
     fun daily(manual: Boolean, minutes: Int = 60, web: (String) -> String = { Fetch.text(it) }, done: (Int) -> Unit = {}) {
-        if (!manual && !dailyOn) { done(0); return }
+        if (!manual && (!dailyOn || busy)) { done(0); return }
         if (manual && status != "ready") { toast("두뇌가 준비된 뒤에 할 수 있습니다."); return }
         if (manual) { pauseStudy = false; cancelled = false; set("studying", "새 소식을 받는 중") }
         ai.execute {
-            if (!manual && !dailyOn) { done(0); return@execute }
+            if (!manual && (!dailyOn || busy)) { done(0); return@execute }
             val end = System.currentTimeMillis() + minutes * 60_000L; var made = 0
             try {
                 if (!manual) { pauseStudy = false; cancelled = false; set("studying", "새 소식을 받는 중") }
@@ -624,7 +668,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     }
 
     /** 밤 공부가 끝나고 화면도 없으면 두뇌를 내려 메모리를 돌려준다. */
-    fun rest() { ai.execute { brain.close(); liveKey = null; status = "asleep" } }
+    fun rest() { ai.execute { if (!busy) { brain.close(); liveKey = null; status = "asleep" } } }
     fun wake() { if (status == "asleep") { status = "none"; boot() } }
     val dailyOn get() = synchronized(lock) { settings.optBoolean("daily", false) }
 

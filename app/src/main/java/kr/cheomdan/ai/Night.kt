@@ -33,7 +33,7 @@ class Night : JobService() {
             val s = c.getSystemService(JobScheduler::class.java)
             if (!again && s.getPendingJob(7) != null) return@runCatching
             val now = LocalDateTime.now(); var at = now.toLocalDate().atTime(2, 0); if (!at.isAfter(now)) at = at.plusDays(1)
-            s.schedule(JobInfo.Builder(7, ComponentName(c, Night::class.java)).setMinimumLatency(Duration.between(now, at).toMillis()).setRequiresCharging(true).setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED).build())
+            check(s.schedule(JobInfo.Builder(7, ComponentName(c, Night::class.java)).setMinimumLatency(Duration.between(now, at).toMillis()).setRequiresCharging(true).setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED).build()) == JobScheduler.RESULT_SUCCESS) { "연구 예약 등록 실패" }
         }
         fun cancel(c: Context) = c.getSystemService(JobScheduler::class.java).cancel(7)
     }
