@@ -12,7 +12,7 @@ import java.time.Duration
 import java.time.LocalDateTime
 
 /** 새벽 2시가 지나고, 충전 중이고, 와이파이일 때 매일 공부를 한다. 안드로이드가 한 번에 10분까지만 허락해서 8분에 끊고 다음에 잇는다.
- * 부팅 자동 실행 권한은 쓰지 않는다. 휴대폰을 껐다 켜면 인공지능 AI를 한 번 열 때 다시 예약된다. */
+ * 부팅 자동 실행 권한은 쓰지 않는다. 휴대폰을 껐다 켜면 첨단 AI를 한 번 열 때 다시 예약된다. */
 class Night : JobService() {
     private var over = false
     override fun onStartJob(p: JobParameters): Boolean {

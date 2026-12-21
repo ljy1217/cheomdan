@@ -1,4 +1,4 @@
-# 인공지능 AI 1.9
+# 첨단 AI 1.9.1
 
 GPT 독립 개발 기준본. 기존 자로 1.9의 기능 소스를 이전했으며, 아래 기록은 이전 원본의 이력으로 이 프로그램의 실기 검증 결과가 아닙니다.
 
@@ -8,7 +8,9 @@ GPT 독립 개발 기준본. 기존 자로 1.9의 기능 소스를 이전했으�
 - 서명: 기존 앱 키를 절대 재사용하지 않습니다. 독립 키 별칭 `cheomdan-ai`, 환경변수 `CHEOMDAN_AI_KEY`, `CHEOMDAN_AI_KEY_PASSWORD`.
 - Gradle 빌드: `./gradlew :app:assembleRelease` (Android SDK 및 독립 서명키 필요). 원본의 수동 빌드 도구는 별도 도구체인이 필요합니다.
 - 엔진 파일 복원: `bash tools/restore-engine.sh` (원본 SO를 네 조각에서 SHA-256 검증 후 복원).
-- 자동 배포나 업데이트는 시작하지 않았습니다. 독립 APK 빌드 및 실제 실행 검증은 후속 작업입니다.
+- 1.9.1 독립 APK는 원본 엔진을 그대로 사용해 Kotlin 2.4.0, R8 9.6.3, Android SDK 35로 빌드합니다. 실제 휴대폰 실행은 사용자 시험이 필요합니다.
+- 재현 빌드: 환경변수 `ANDROID_HOME`, `CHEOMDAN_TOOLCHAIN`, `CHEOMDAN_AI_KEY`, `CHEOMDAN_AI_KEY_PASSWORD`를 설정한 뒤 `bash tools/build-independent-apk.sh 출력디렉터리`. 서명키는 저장소 밖에서 보관합니다.
+- 상단 이름 고정, 12개 전문 분야 메뉴, 분야별 파일 저장·검색 경로를 연결했습니다. AI 엔진은 하나이며 연구·공부 자동화의 추가 확장은 별도 작업입니다.
 
 ## 이전 원본 이력
 

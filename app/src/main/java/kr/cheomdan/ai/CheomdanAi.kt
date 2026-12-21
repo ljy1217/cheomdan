@@ -8,7 +8,7 @@ import java.time.LocalDate
 import java.util.concurrent.Executors
 
 /**
- * 인공지능 AI의 몸통. 안드로이드 화면을 모르므로 컴퓨터에서도 그대로 시험할 수 있다.
+ * 첨단 AI의 몸통. 안드로이드 화면을 모르므로 컴퓨터에서도 그대로 시험할 수 있다.
  * 두뇌 일은 [ai] 한 줄로만 세운다. 저장 자료는 [lock]으로 지킨다.
  */
 class CheomdanAi(private val base: File, private val brain: Brain, private val today: () -> String = { LocalDate.now().toString() }, private val emit: (JSONObject) -> Unit) {
@@ -82,7 +82,8 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             .put("unknowns", JSONArray().apply { unknowns.reversed().forEach { put(it.text) } })
             .put("dailyOn", settings.optBoolean("daily", true)).put("topics", JSONArray(topics())).put("report", daily.optJSONObject("report") ?: JSONObject.NULL).put("dailyLast", daily.optLong("last"))
             .put("quiz", JSONArray().apply { for (i in maxOf(0, quiz.length() - 10) until quiz.length()) put(quiz.getJSONObject(i)) })
-            .put("docs", JSONArray().apply { docs.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("chars", it.chars).put("chunks", it.chunks.size).put("notes", it.notes.size).put("studied", it.studied).put("daily", it.daily)) } })
+            .put("room", currentRoom()).put("roomNames", JSONArray(ROOM_NAMES))
+            .put("docs", JSONArray().apply { docs.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("chars", it.chars).put("chunks", it.chunks.size).put("notes", it.notes.size).put("studied", it.studied).put("daily", it.daily).put("room", it.room)) } })
     }
     private fun push() = emit(state())
     private fun pushChat() = emit(synchronized(lock) { JSONObject().put("type", "chat").put("id", chatId).put("messages", JSONArray().apply { messages.forEach { put(Store.msgJson(it)) } }) })
@@ -220,14 +221,21 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     fun currentRoom(): Int = settings.optInt("room", 0)
     /** 옛 자료(방 -1)는 총사령관(0)에서만 찾는다. */
     private fun inRoom(d: Doc, n: Int = currentRoom()) = d.room == n || (d.room < 0 && n == 0)
-    fun setRoom(n: Int) = guard { require(n in 0..11) { "방 번호는 0부터 11까지입니다." }; save { put("room", n) }; push() }
+    fun setRoom(n: Int) = guard {
+        require(n in ROOM_NAMES.indices) { "잘못된 전문 분야입니다." }
+        check(status !in setOf("answering", "studying", "testing")) { "작업을 마치거나 멈춘 뒤 분야를 바꿔 주세요." }
+        if (n != currentRoom()) {
+            save { put("room", n) }
+            newChat()
+        } else push()
+    }
     fun moveDoc(id: String, room: Int) = guard {
         require(room in -1..11) { "방 번호는 0부터 11까지입니다." }
         synchronized(lock) {
             val d = docs.firstOrNull { it.id == id } ?: error("자료가 없습니다.")
-            val n = d.copy(room = room); store.saveDoc(n); docs = docs.map { if (it.id == id) n else it }
+            val n = d.copy(room = room); store.saveDoc(n); docs = docs.map { if (it.id == id) n else it }; reindex()
         }
-        reindex(); push()
+        push()
     }
 
     fun ask(text: String, docId: String? = null) = guard {
@@ -272,7 +280,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
                 synchronized(lock) {
                     val all = if (id == chatId) messages else store.chat(id)
                     val q = all.last().text
-                    system = Prompt.system(settings.optString("owner"), Prompt.cut(settings.optString("about"), 200), pickMemories(q, if (context >= CONTEXT) 900 else 250), today())
+                    system = Prompt.system(settings.optString("owner"), Prompt.cut(settings.optString("about") + "\n현재 전문 분야: " + ROOM_NAMES[currentRoom().coerceIn(0, ROOM_NAMES.lastIndex)], 200), pickMemories(q, if (context >= CONTEXT) 900 else 250), today())
                     val room = context - reserve - Prompt.tokens(system) - Prompt.tokens(q) - 100
                     val (refs, s) = references(q, docId, minOf(room, if (context >= CONTEXT) 1500 else 350), all)
                     sources = s; src = s
@@ -428,8 +436,8 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             val chunks = DocText.chunks(DocText.clean(text))
             synchronized(lock) {
                 check(docs.sumOf { it.chars } + text.length <= 3_000_000) { "자료가 가득 찼습니다(모두 합쳐 300만 자). 안 쓰는 자료를 지워 주세요." }
-                docs.firstOrNull { it.name == name && it.chunks == chunks }?.let { id = it.id; toast("이미 있는 자료입니다."); return@guard }
-                val d = Doc(newId(), name.take(120), System.currentTimeMillis(), chunks, emptyList(), 0)
+                docs.firstOrNull { it.name == name && it.chunks == chunks && inRoom(it) }?.let { id = it.id; toast("이미 있는 자료입니다."); return@guard }
+                val d = Doc(newId(), name.take(120), System.currentTimeMillis(), chunks, emptyList(), 0, room = currentRoom())
                 store.saveDoc(d); docs = listOf(d) + docs; reindex(); id = d.id
             }
             push(); toast("자료를 넣었습니다. 이제 물어보면 찾아서 답합니다.")
@@ -637,7 +645,8 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     /** 시험용: 줄 선 일이 끝날 때까지 기다린다. */
     internal fun settle() { ai.submit {}.get() }
 
-    companion object { const val CONTEXT = 4096; const val SMALL_CONTEXT = 1280
+    companion object { val ROOM_NAMES = listOf("총사령관", "보안", "프로그램", "반도체", "양자", "영상", "디자인", "음악", "블록체인", "AI·알고리즘", "데이터·자료", "기술 연구")
+        const val CONTEXT = 4096; const val SMALL_CONTEXT = 1280
         const val BRAIN_NAME = "gemma-4-E2B-it.litertlm"
         const val BRAIN_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm"
         const val BRAIN_SIZE = 2_600_000_000L

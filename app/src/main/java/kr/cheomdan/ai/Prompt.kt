@@ -1,6 +1,6 @@
 package kr.cheomdan.ai
 
-/** 인공지능 AI가 누구인지, 무엇을 참고하는지 두뇌에 알려 주는 글. */
+/** 첨단 AI가 누구인지, 무엇을 참고하는지 두뇌에 알려 주는 글. */
 object Prompt {
     /** 토큰 수 어림. 모자라게 잡으면 답이 잘리므로 넉넉히 잡는다. */
     fun tokens(s: String): Int { var h = 0; var o = 0; for (c in s) if (c.code > 0x2E80) h++ else o++; return h + o * 2 / 5 + 4 }
@@ -14,7 +14,7 @@ object Prompt {
 
     fun system(owner: String, about: String, memories: List<Memory>, date: String): String = buildString {
         val who = owner.ifBlank { "주인" }
-        appendLine("너의 이름은 '인공지능 AI'다. ${who}님 한 사람만을 위한 개인 AI 비서이고, 인터넷 없이 ${who}님의 휴대폰 안에서만 움직인다.")
+        appendLine("너의 이름은 '첨단 AI'다. ${who}님 한 사람만을 위한 개인 AI 비서이고, 인터넷 없이 ${who}님의 휴대폰 안에서만 움직인다.")
         appendLine("규칙:")
         appendLine("- 쉬운 한국어로, 결론부터 짧게 답한다. 같은 말을 되풀이하지 않는다.")
         appendLine("- 모르면 모른다고 말한다. 지어내지 않는다. 최신 소식은 [자료]에 있는 것만 안다.")
@@ -71,7 +71,7 @@ object Prompt {
         return -1
     }
 
-    private val remember = Regex("^(?:인공지능 AI야?[, ]*)?(?:이거 |이건 |이것 |꼭 )?기억해(?:줘|둬|라)?[ ]*[:,.]?[ ]+(.{2,})$|^(.{2,}?)[ ,.]*(?:라고|다고|는 거|는 것|것)?[ ]*(?:을|를)?[ ]*(?:꼭 )?기억해(?:줘|둬|라)?[.! ]*$", RegexOption.DOT_MATCHES_ALL)
+    private val remember = Regex("^(?:첨단 AI야?[, ]*)?(?:이거 |이건 |이것 |꼭 )?기억해(?:줘|둬|라)?[ ]*[:,.]?[ ]+(.{2,})$|^(.{2,}?)[ ,.]*(?:라고|다고|는 거|는 것|것)?[ ]*(?:을|를)?[ ]*(?:꼭 )?기억해(?:줘|둬|라)?[.! ]*$", RegexOption.DOT_MATCHES_ALL)
     /** "기억해줘"라고 하면 기억할 내용만 뽑는다. */
     fun rememberRequest(q: String): String? {
         val m = remember.find(q.trim()) ?: return null

@@ -34,7 +34,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 
-/** 화면을 껐다 켜도 두뇌와 대화가 살아 있도록 인공지능 AI는 앱에 하나만 둔다. */
+/** 화면을 껐다 켜도 두뇌와 대화가 살아 있도록 첨단 AI는 앱에 하나만 둔다. */
 object Home {
     private val main = Handler(Looper.getMainLooper())
     private var ai: CheomdanAi? = null
@@ -142,6 +142,8 @@ class MainActivity : Activity() {
                 "fix" -> j.fix(a.getString("question"), a.getString("right"))
                 "clearUnknowns" -> j.clearUnknowns()
                 "source" -> j.source(a.getString("doc"), a.getInt("chunk"))
+                "setRoom" -> j.setRoom(a.getInt("room"))
+                "moveDoc" -> j.moveDoc(a.getString("id"), a.getInt("room"))
                 "notes" -> j.notes(a.getString("id"))
                 "deleteNote" -> j.deleteNote(a.getString("id"), a.getString("text"))
                 "deleteDoc" -> j.deleteDoc(a.getString("id"))
@@ -156,14 +158,14 @@ class MainActivity : Activity() {
                 }
                 "pickModel" -> pick(MODEL)
                 "pickDoc" -> pick(if (a.optBoolean("chat")) CHAT_DOC else DOC)
-                "backup" -> { backupPassword = a.optString("password"); runOnUiThread { start(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "인공지능 AI-백업-${java.time.LocalDate.now()}.cheomdan-ai"), SAVE) } }
+                "backup" -> { backupPassword = a.optString("password"); runOnUiThread { start(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "첨단 AI-백업-${java.time.LocalDate.now()}.cheomdan-ai"), SAVE) } }
                 "pickBackup" -> pick(LOAD)
                 "restore" -> { val p = pending; if (p != null) Home.io.execute { j.restore(p, a.optString("password")) } }
-                "diagnose" -> { val t = diagnose(j); runOnUiThread { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("인공지능 AI 진단", t)) }; toast("진단을 복사했습니다. 붙여 넣어 보내 주세요.") }
+                "diagnose" -> { val t = diagnose(j); runOnUiThread { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("첨단 AI 진단", t)) }; toast("진단을 복사했습니다. 붙여 넣어 보내 주세요.") }
                 "listen" -> runOnUiThread { if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.listen() else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC) }
                 "listenStop" -> runOnUiThread { voice.stopListening() }
                 "speak" -> runOnUiThread { voice.say(a.getString("text")) }
-                "copy" -> runOnUiThread { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("인공지능 AI", a.getString("text"))) }
+                "copy" -> runOnUiThread { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("첨단 AI", a.getString("text"))) }
                 "link" -> LINKS[a.getString("id")]?.let { u -> runOnUiThread { start(Intent(Intent.ACTION_VIEW, Uri.parse(u)), 0) } }
             }
         }
@@ -172,7 +174,7 @@ class MainActivity : Activity() {
     /** 대화나 기억의 내용은 넣지 않는다. */
     private fun diagnose(j: CheomdanAi): String = buildString {
         val am = getSystemService(ActivityManager::class.java); val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
-        appendLine("인공지능 AI ${packageManager.getPackageInfo(packageName, 0).versionName} · ${Build.MODEL} · 안드로이드 ${Build.VERSION.RELEASE} · 메모리 ${mem.availMem shr 20}/${mem.totalMem shr 20}MB · 빈 공간 ${filesDir.usableSpace shr 20}MB")
+        appendLine("첨단 AI ${packageManager.getPackageInfo(packageName, 0).versionName} · ${Build.MODEL} · 안드로이드 ${Build.VERSION.RELEASE} · 메모리 ${mem.availMem shr 20}/${mem.totalMem shr 20}MB · 빈 공간 ${filesDir.usableSpace shr 20}MB")
         appendLine(j.diagnosis())
         if (Build.VERSION.SDK_INT >= 30) am.getHistoricalProcessExitReasons(null, 0, 4).forEach { e ->
             appendLine("꺼짐 ${java.util.Date(e.timestamp)} 이유 ${e.reason} 상태 ${e.status} ${e.description.orEmpty().take(200)}")

@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     g.click('#menu');g.wait_for_timeout(300);g.click('#go >> text=설정');g.fill('#k2','재영');g.click('text=저장');pump();shot('3');g.click('#pback')
     assert '재영님' in g.inner_text('#m');shot('4')
     def say(t,s=2.5):g.fill('#q',t);g.click('#send');pump(s)
-    say('안녕 인공지능 AI',2);assert g.locator('.ja').count()==1;g.click('.me >> text=기억하기');pump()
+    say('안녕 첨단 AI',2);assert g.locator('.ja').count()==1;g.click('.me >> text=기억하기');pump()
     g.click('#plus');g.click('text=파일 넣고 물어보기');pump();say('하이브리드 본딩이 뭐야?',.7);assert g.get_attribute('#send','aria-label')=='멈추기';pump(3);shot('5')
     g.click('.ct >> nth=0');pump();assert '범프 없이' in g.inner_text('#dlg');assert g.evaluate('UI.back()');
     say('길게 말해 줘',.4);g.click('#send');pump(1);assert '멈췄' in g.inner_text('#m')
@@ -53,7 +53,7 @@ with sync_playwright() as pw:
     g.wait_for_timeout(1500);assert 'ask' not in calls[n:];shot('26')
     g.click('#halt');g.wait_for_timeout(200);assert calls[-1]=='listenStop' and g.input_value('#q').startswith('우리 프로그램') and 'ask' not in calls[n:];shot('27')
     g.fill('#q','앞에 쓴 글');g.click('#mic');g.evaluate("UI.on({type:'heard',text:'버릴 말'})");assert g.input_value('#q')=='앞에 쓴 글 버릴 말';g.click('#no');assert g.input_value('#q')=='앞에 쓴 글'
-    g.fill('#q','');g.click('#mic');g.evaluate("UI.on({type:'heard',text:'안녕 인공지능 AI야'})");g.click('#send');pump(3);assert 'ask' in calls[-4:] and calls[-1]=='speak',calls[-5:];assert '안녕 인공지능 AI야' in g.inner_text('#m') and g.input_value('#q')==''
+    g.fill('#q','');g.click('#mic');g.evaluate("UI.on({type:'heard',text:'안녕 첨단 AI야'})");g.click('#send');pump(3);assert 'ask' in calls[-4:] and calls[-1]=='speak',calls[-5:];assert '안녕 첨단 AI야' in g.inner_text('#m') and g.input_value('#q')==''
     g.click('#mic');g.evaluate("UI.on({type:'heard',text:'남길 말'})");g.evaluate("UI.on({type:'listenEnd',text:''})");assert g.input_value('#q')=='남길 말' and not g.evaluate("document.body.classList.contains('rec')")
     g.click('#mic');assert g.evaluate('UI.back()');g.fill('#q','')
     g.set_viewport_size({'width':384,'height':430});pump(.3);shot('11');assert not g.evaluate('window.hacked')

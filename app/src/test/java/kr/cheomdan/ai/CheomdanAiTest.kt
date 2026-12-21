@@ -61,7 +61,7 @@ object CheomdanAiTest {
         }
         test("기억해줘 알아듣기") {
             eq(Prompt.rememberRequest("기억해: 내 생일은 3월 2일"), "내 생일은 3월 2일"); eq(Prompt.rememberRequest("우리 강아지 이름은 콩이야 기억해줘"), "우리 강아지 이름은 콩이야")
-            eq(Prompt.rememberRequest("인공지능 AI야 기억해줘 회의는 화요일마다 한다"), "회의는 화요일마다 한다"); eq(Prompt.rememberRequest("어제 한 말 기억해?"), null); eq(Prompt.rememberRequest("기억해줘"), null); eq(Prompt.rememberRequest("안녕"), null)
+            eq(Prompt.rememberRequest("첨단 AI야 기억해줘 회의는 화요일마다 한다"), "회의는 화요일마다 한다"); eq(Prompt.rememberRequest("어제 한 말 기억해?"), null); eq(Prompt.rememberRequest("기억해줘"), null); eq(Prompt.rememberRequest("안녕"), null)
         }
         test("되풀이 잡기") {
             yes(Prompt.loopAt("반도체는 중요합니다. ".repeat(6)) > 0); yes(Prompt.loopAt("답: " + "네".repeat(3) + " 좋습니다. 오늘 할 일은 세 가지입니다. 첫째 정리, 둘째 확인, 셋째 저장입니다. 그리고 내일은 쉽니다.") < 0)
@@ -72,7 +72,7 @@ object CheomdanAiTest {
         test("토큰 어림 자르기") { yes(Prompt.tokens(Prompt.cut("가나다라 abc ".repeat(500), 300)) <= 300) }
         test("정체성·기억·날짜가 두뇌에 간다") {
             val x = App(dir()); x.j.setOption("owner", "재영"); x.j.addMemory("내 생일은 3월 2일"); x.ask("내가 태어난 날 언제야?")
-            val s = x.brain.systems.last(); yes("인공지능 AI" in s && "재영" in s && "3월 2일" in s && "2026-12-15" in s); eq(x.msgs.size, 2); eq(x.msgs[1].getString("text"), "네, 알겠습니다."); eq(x.state.getString("status"), "ready")
+            val s = x.brain.systems.last(); yes("첨단 AI" in s && "재영" in s && "3월 2일" in s && "2026-12-15" in s); eq(x.msgs.size, 2); eq(x.msgs[1].getString("text"), "네, 알겠습니다."); eq(x.state.getString("status"), "ready")
         }
         test("이어지는 대화는 다시 시작하지 않고, 기억이 바뀌면 다시 시작한다") {
             val x = App(dir()); x.ask("하나"); x.ask("둘"); eq(x.brain.systems.size, 1); x.j.addMemory("새 기억입니다"); x.ask("셋"); eq(x.brain.systems.size, 2); eq(x.brain.histories.last().size, 4)
@@ -81,7 +81,7 @@ object CheomdanAiTest {
             val x = App(dir()); x.brain.script = { listOf("가나다라마바사 아자차카 ".repeat(60).mapIndexed { i, c -> if (i % 37 == 0) ('가' + i) else c }.joinToString("")) }
             repeat(12) { x.ask("질문 $it " + "나".repeat(200)); yes(x.brain.used <= CheomdanAi.CONTEXT - 1000, "넘침 ${x.brain.used}") }; eq(x.msgs.size, 24)
         }
-        test("껐다 켜도 남는다") { val d = dir(); App(d).apply { ask("안녕 인공지능 AI"); j.addMemory("남는 기억") }; val y = App(d); y.j.refresh(); eq(y.msgs.size, 2); eq(y.state.getJSONArray("memories").length(), 1); eq(y.state.getJSONArray("chats").getJSONObject(0).getString("title"), "안녕 인공지능 AI") }
+        test("껐다 켜도 남는다") { val d = dir(); App(d).apply { ask("안녕 첨단 AI"); j.addMemory("남는 기억") }; val y = App(d); y.j.refresh(); eq(y.msgs.size, 2); eq(y.state.getJSONArray("memories").length(), 1); eq(y.state.getJSONArray("chats").getJSONObject(0).getString("title"), "안녕 첨단 AI") }
         test("깨진 파일은 덮지 않고 남긴다") { val d = dir(); File(d, "data").mkdirs(); File(d, "data/memories.json").writeText("[{깨짐"); val x = App(d); x.j.addMemory("새 기억"); yes(File(d, "data").list()!!.any { it.endsWith(".bad") }); eq(x.state.getJSONArray("memories").length(), 1) }
         test("멈추기") {
             val x = App(dir()); x.brain.delay = 10; x.brain.script = { (1..500).map { "$it 번째 " } }; x.j.ask("길게"); Thread.sleep(150); x.j.stop(); x.j.settle()

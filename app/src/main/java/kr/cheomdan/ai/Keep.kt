@@ -12,7 +12,7 @@ import android.net.wifi.WifiManager
 import android.os.IBinder
 import android.os.PowerManager
 
-/** 오래 걸리는 일(받기·옮기기·열기·공부)을 하는 동안, 다른 앱으로 가도 휴대폰이 인공지능 AI를 재우지 못하게 한다. */
+/** 오래 걸리는 일(받기·옮기기·열기·공부)을 하는 동안, 다른 앱으로 가도 휴대폰이 첨단 AI를 재우지 못하게 한다. */
 class Keep : Service() {
     private var wake: PowerManager.WakeLock? = null
     private var wifi: WifiManager.WifiLock? = null
@@ -34,9 +34,9 @@ class Keep : Service() {
         private var on = false; private var running = false; private var last = ""
         private fun note(c: Context, text: String): Notification {
             val m = c.getSystemService(NotificationManager::class.java)
-            m.createNotificationChannel(NotificationChannel("work", "인공지능 AI가 일하는 중", NotificationManager.IMPORTANCE_LOW))
+            m.createNotificationChannel(NotificationChannel("work", "첨단 AI가 일하는 중", NotificationManager.IMPORTANCE_LOW))
             val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-            return Notification.Builder(c, "work").setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("인공지능 AI").setContentText(text).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).build()
+            return Notification.Builder(c, "work").setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("첨단 AI").setContentText(text).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).build()
         }
         /** text가 null이면 끝낸다. */
         fun set(c: Context, text: String?) {

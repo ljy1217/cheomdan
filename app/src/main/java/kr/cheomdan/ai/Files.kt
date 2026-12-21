@@ -135,14 +135,14 @@ object Backup {
             ZipInputStream(ByteArrayInputStream(zip)).use { z ->
                 while (true) {
                     val e = z.nextEntry ?: break
-                    require(allowed.matches(e.name)) { "인공지능 AI 백업 파일이 아닙니다." }
+                    require(allowed.matches(e.name)) { "첨단 AI 백업 파일이 아닙니다." }
                     val b = z.readLimited(MAX, "백업이 너무 큽니다."); total += b.size; require(total <= MAX) { "백업이 너무 큽니다." }
                     val s = String(b, Charsets.UTF_8)
                     if (s.startsWith("[")) org.json.JSONArray(s) else org.json.JSONObject(s)
                     File(next, e.name).apply { parentFile?.mkdirs(); writeBytes(b) }; count++
                 }
             }
-            require(count > 0) { "인공지능 AI 백업 파일이 아닙니다." }
+            require(count > 0) { "첨단 AI 백업 파일이 아닙니다." }
         } catch (t: Throwable) { next.deleteRecursively(); throw if (t is org.json.JSONException) IllegalStateException("백업 파일이 손상됐습니다.") else t }
         val old = File(root.parentFile, root.name + ".old"); old.deleteRecursively()
         check(!root.exists() || root.renameTo(old)) { "복원하지 못했습니다." }

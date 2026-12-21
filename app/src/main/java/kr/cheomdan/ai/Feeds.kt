@@ -14,7 +14,7 @@ data class FeedItem(val topic: String, val source: String, val title: String, va
 object Feeds {
     val topics = listOf("보안", "반도체", "프로그램")
     /** 주제가 맡는 방 번호. 1단계는 연결만 하고, 방별 수집은 2단계에서 한다. */
-    fun roomOf(topic: String): Int? = mapOf("보안" to 3, "프로그램" to 2, "반도체" to 5)[topic]
+    fun roomOf(topic: String): Int? = mapOf("보안" to 1, "프로그램" to 2, "반도체" to 3)[topic]
     val sources = listOf(
         FeedSource("보안", "KISA 취약점 공지", "https://knvd.krcert.or.kr/rss/security/notice"),
         FeedSource("보안", "미국 CISA 경보", "https://www.cisa.gov/cybersecurity-advisories/alerts.xml"),
