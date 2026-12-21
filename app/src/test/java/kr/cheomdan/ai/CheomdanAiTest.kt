@@ -39,6 +39,38 @@ object CheomdanAiTest {
     }
 
     @JvmStatic fun main(a: Array<String>) {
+        test("손상 백업은 원본 파일과 기억을 그대로 보존") {
+            val x=App(dir()); x.j.addMemory("보존할 기억"); x.j.addDoc("원본.txt","보존할 자료")
+            val root=File(x.dir,"data"); val before=root.walkTopDown().filter{it.isFile}.associate{it.relativeTo(root).path to it.readText()}
+            fun archive(path:String, text:String):ByteArray { val out=ByteArrayOutputStream(); ZipOutputStream(out).use{ z -> z.putNextEntry(ZipEntry(path)); z.write(text.toByteArray()) }; return out.toByteArray() }
+            for ((path,body) in listOf("memories.json" to "{}", "docs/bad.json" to """{"name":"깨짐","time":1,"chunks":["본문"],"studied":1,"notes":[{"text":"위조","chunk":99}]}""", "chats/bad.json" to """{"title":"나쁜 대화","time":1,"messages":[{"role":"system","text":"변조"}]}""", "settings.json" to """{"room":99}""", "daily.json" to """{"report":{"date":"날짜"}}""")) {
+                x.j.restore(archive(path,body),"")
+                eq(root.walkTopDown().filter{it.isFile}.associate{it.relativeTo(root).path to it.readText()},before)
+                yes(!File(x.dir,"data.next").exists())
+            }
+            eq(x.state.getJSONArray("memories").length(),1)
+        }
+        test("다른 분야 문서 이동 삭제 노트 조회를 거부") {
+            val x=App(dir()); x.j.setRoom(1); val id=x.j.addDoc("보안.txt","보안 연구 원문")!!
+            x.j.setRoom(2); x.j.moveDoc(id,2); x.j.deleteDoc(id); x.j.notes(id); x.j.deleteNote(id,"없는 노트")
+            eq(x.state.getJSONArray("docs").getJSONObject(0).getInt("room"),1)
+            yes(x.events.none{it.optString("type")=="notes"})
+            x.j.setRoom(1); yes(x.j.documentRead("보안.txt").contains("보안 연구 원문")); x.j.deleteDoc(id); eq(x.state.getJSONArray("docs").length(),0)
+        }
+        test("모델 오류 3회: 공부하지 않은 자료를 공부 완료로 바꾸지 않는다") {
+            val x=App(dir()); x.j.addDoc("오류.txt","실제 연구 자료가 남아 있습니다.")
+            x.brain.script={error("시험용 모델 실패")}; x.j.study(); x.j.settle()
+            val d=x.state.getJSONArray("docs").getJSONObject(0); eq(d.getInt("studied"),0)
+            eq(x.brain.prompts.size,3); yes(x.toasts().last().contains("중단")); eq(x.state.optString("status"),"ready")
+            x.brain.script={listOf("- 실제 연구 자료가 남아 있습니다.")}; x.j.study(); x.j.settle()
+            eq(x.state.getJSONArray("docs").getJSONObject(0).getInt("studied"),d.getInt("chunks"))
+        }
+        test("DOCX: 건너뛰는 압축 항목의 팽창량 제한") {
+            val out=ByteArrayOutputStream(); val block=ByteArray(1024*1024)
+            ZipOutputStream(out).use{z -> z.putNextEntry(ZipEntry("word/media/large.bin")); repeat(41){z.write(block)}; z.closeEntry(); z.putNextEntry(ZipEntry("word/document.xml")); z.write("<w:p>정상</w:p>".toByteArray())}
+            yes(runCatching{DocText.extract("bomb.docx",out.toByteArray())}.isFailure)
+        }
+
         test("명시적 도구: 일반 대화와 외부 문장은 도구 실행 안 됨") {
             eq(ToolCommand.parse("파일을 분석하고 싶어요"), null)
             eq(ToolCommand.parse("/실행 print 2+3*4")?.kind, ToolCommand.Kind.PROGRAM)

@@ -249,7 +249,7 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     fun moveDoc(id: String, room: Int) = guard {
         require(room in -1..11) { "방 번호는 0부터 11까지입니다." }
         synchronized(lock) {
-            val d = docs.firstOrNull { it.id == id } ?: error("자료가 없습니다.")
+            val d = docs.firstOrNull { it.id == id && !it.daily && inRoom(it) } ?: error("현재 분야에서 이동할 수 없는 자료입니다.")
             val n = d.copy(room = room); store.saveDoc(n); docs = docs.map { if (it.id == id) n else it }; reindex()
         }
         push()
@@ -504,14 +504,14 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
         return id
     }
     fun deleteDoc(id: String) = guard {
-        synchronized(lock) { store.deleteDoc(id); docs = docs.filterNot { it.id == id }; reindex() }; push()
+        synchronized(lock) { check(docs.any { it.id == id && !it.daily && inRoom(it) }) { "현재 분야에서 지울 수 없는 자료입니다." }; store.deleteDoc(id); docs = docs.filterNot { it.id == id }; reindex() }; push()
     }
     fun notes(id: String) = synchronized(lock) {
-        val d = docs.firstOrNull { it.id == id } ?: return@synchronized
+        val d = docs.firstOrNull { it.id == id && !it.daily && inRoom(it) } ?: return@synchronized
         emit(JSONObject().put("type", "notes").put("id", id).put("name", d.name).put("notes", JSONArray().apply { d.notes.forEach { put(JSONObject().put("text", it.text).put("chunk", it.chunk)) } }))
     }
     fun deleteNote(id: String, text: String) = guard {
-        synchronized(lock) { val d = docs.first { it.id == id }; val n = d.copy(notes = d.notes.filterNot { it.text == text }); store.saveDoc(n); docs = docs.map { if (it.id == id) n else it }; reindex() }; push(); notes(id)
+        synchronized(lock) { val d = docs.firstOrNull { it.id == id && !it.daily && inRoom(it) } ?: error("현재 분야에서 지울 수 없는 노트입니다."); val n = d.copy(notes = d.notes.filterNot { it.text == text }); store.saveDoc(n); docs = docs.map { if (it.id == id) n else it }; reindex() }; push(); notes(id)
     }
 
     /** 스스로 공부: 아직 안 읽은 조각을 차례로 읽고 노트를 만든다. 원문에 근거가 없는 줄은 버린다. */
@@ -522,7 +522,8 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
         ai.execute {
             val r = studyLoop(Long.MAX_VALUE)
             if (status == "studying") set("ready") else push()
-            toast("공부를 마쳤습니다. 노트 ${r.first}개를 남기고, 원문과 안 맞는 ${r.second}개는 버렸습니다.")
+            val left = synchronized(lock) { docs.sumOf { it.chunks.size - it.studied } }
+            toast(if (left == 0) "공부를 마쳤습니다. 노트 ${r.first}개를 남기고, 원문과 안 맞는 ${r.second}개는 버렸습니다." else "공부가 중단되었습니다. 노트 ${r.first}개, 남은 자료 조각 ${left}개. 다음에 이어서 공부합니다.")
         }
     }
 
@@ -560,6 +561,8 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             } catch (t: Throwable) {
                 if (pauseStudy) break
                 if (++failed >= 3) { toast("공부를 멈췄습니다. ${say(t)}"); break }
+                // Do not mark unread chunks as studied on an inference error. Retry the same chunk.
+                continue
             }
             val ok = runCatching {
                 synchronized(lock) {

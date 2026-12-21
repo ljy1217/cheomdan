@@ -34,6 +34,7 @@ object DocText {
     const val MAX_CHARS = 1_000_000
 
     fun extract(name: String, bytes: ByteArray): String {
+        require(bytes.size <= MAX_FILE) { "파일이 너무 큽니다(30MB까지)." }
         val ext = name.substringAfterLast('.', "").lowercase()
         val text = when (ext) {
             "docx" -> docx(bytes)
@@ -62,11 +63,21 @@ object DocText {
     private fun html(s: String) = entities(s.replace(Regex("(?is)<(script|style|head|noscript)[^>]*>.*?</\\1>"), " ").replace(Regex("(?i)<(br|/p|/div|/li|/h[1-6]|/tr)[^>]*>"), "\n").replace(Regex("(?s)<[^>]+>"), " "))
     private fun docx(b: ByteArray): String {
         ZipInputStream(ByteArrayInputStream(b)).use { z ->
+            var entries = 0
+            var remaining = 40 * 1024 * 1024
+            val buf = ByteArray(65536)
             while (true) {
                 val e = z.nextEntry ?: break
+                require(++entries <= 2048) { "문서 구성 파일이 너무 많습니다." }
                 if (e.name == "word/document.xml") {
-                    val x = String(z.readLimited(40 * 1024 * 1024, "문서가 너무 큽니다."), Charsets.UTF_8)
+                    val x = String(z.readLimited(remaining, "문서가 너무 큽니다."), Charsets.UTF_8)
                     return entities(x.replace(Regex("<w:(br|tab)[^>]*/>"), " ").replace("</w:p>", "\n").replace(Regex("<[^>]+>"), ""))
+                }
+                // nextEntry otherwise silently inflates skipped entries without a limit.
+                while (true) {
+                    val n = z.read(buf); if (n < 0) break
+                    remaining -= n
+                    require(remaining >= 0) { "문서가 너무 큽니다." }
                 }
             }
         }
@@ -100,6 +111,8 @@ object Backup {
     private val MAGIC = "CDAI1".toByteArray()
     private const val ROUNDS = 210_000
     private const val MAX = 300 * 1024 * 1024
+    private const val MAX_ENTRY = 32 * 1024 * 1024
+    private const val MAX_ENTRIES = 10000
     private val allowed = Regex("(settings|memories|unknowns|daily|quiz)\\.json|(chats|docs)/[A-Za-z0-9-]{1,64}\\.json")
 
     private fun key(pw: String, salt: ByteArray) = SecretKeySpec(
@@ -107,13 +120,19 @@ object Backup {
 
     fun make(root: File, password: String): ByteArray {
         val bo = ByteArrayOutputStream()
+        var count = 0; var total = 0L
         ZipOutputStream(bo).use { z ->
             root.walkTopDown().filter { it.isFile }.forEach { f ->
                 val n = f.relativeTo(root).path.replace(File.separatorChar, '/')
-                if (allowed.matches(n)) { z.putNextEntry(ZipEntry(n)); f.inputStream().use { it.copyTo(z) }; z.closeEntry() }
+                if (allowed.matches(n)) {
+                    require(++count <= MAX_ENTRIES && f.length() <= MAX_ENTRY && f.length() <= MAX - total) { "백업이 너무 큽니다." }
+                    total += f.length()
+                    z.putNextEntry(ZipEntry(n)); f.inputStream().use { it.copyTo(z) }; z.closeEntry()
+                }
             }
         }
         val zip = bo.toByteArray()
+        require(zip.size <= MAX - 49) { "백업이 너무 큽니다." }
         if (password.isEmpty()) return zip
         val salt = ByteArray(16); val iv = ByteArray(12); SecureRandom().run { nextBytes(salt); nextBytes(iv) }
         val c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, key(password, salt), GCMParameterSpec(128, iv)); c.updateAAD(MAGIC)
@@ -124,21 +143,22 @@ object Backup {
 
     /** 전부 풀어서 확인한 뒤에만 바꿔 끼운다. 중간에 실패하면 지금 기억은 그대로다. */
     fun restore(root: File, data: ByteArray, password: String): Int {
+        require(data.size <= MAX) { "백업이 너무 큽니다." }
         val zip = if (isLocked(data)) {
             val c = Cipher.getInstance("AES/GCM/NoPadding")
             c.init(Cipher.DECRYPT_MODE, key(password, data.copyOfRange(5, 21)), GCMParameterSpec(128, data.copyOfRange(21, 33))); c.updateAAD(MAGIC)
             try { c.doFinal(data, 33, data.size - 33) } catch (_: AEADBadTagException) { error("비밀번호가 다르거나 파일이 손상됐습니다.") }
         } else data
         val next = File(root.parentFile, root.name + ".next"); next.deleteRecursively(); next.mkdirs()
-        var count = 0; var total = 0L
+        var count = 0; var total = 0L; val names = HashSet<String>()
         try {
             ZipInputStream(ByteArrayInputStream(zip)).use { z ->
                 while (true) {
                     val e = z.nextEntry ?: break
-                    require(allowed.matches(e.name)) { "첨단 AI 백업 파일이 아닙니다." }
-                    val b = z.readLimited(MAX, "백업이 너무 큽니다."); total += b.size; require(total <= MAX) { "백업이 너무 큽니다." }
-                    val s = String(b, Charsets.UTF_8)
-                    if (s.startsWith("[")) org.json.JSONArray(s) else org.json.JSONObject(s)
+                    require(!e.isDirectory && allowed.matches(e.name)) { "첨단 AI 백업 파일이 아닙니다." }
+                    require(names.add(e.name) && names.size <= MAX_ENTRIES) { "중복되거나 너무 많은 백업 파일입니다." }
+                    val b = z.readLimited(minOf(MAX_ENTRY.toLong(), MAX - total).toInt(), "백업이 너무 큽니다."); total += b.size
+                    BackupValidation.check(e.name, String(b, Charsets.UTF_8))
                     File(next, e.name).apply { parentFile?.mkdirs(); writeBytes(b) }; count++
                 }
             }
@@ -154,7 +174,7 @@ object Backup {
     /** 복원 도중 앱이 꺼졌을 때 되돌린다. */
     fun recover(root: File) {
         val old = File(root.parentFile, root.name + ".old")
-        if (old.exists()) { if (!root.exists()) old.renameTo(root) else old.deleteRecursively() }
+        if (old.exists()) { if (!root.exists()) check(old.renameTo(root)) { "기존 자료를 되돌리지 못했습니다." } else old.deleteRecursively() }
         File(root.parentFile, root.name + ".next").deleteRecursively()
     }
 }
