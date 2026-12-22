@@ -1,4 +1,16 @@
-# 첨단 AI 1.4.0 JavaScript 실행 엔진 개발본
+# 첨단 AI 1.4.3 설치 패키지 검증 개발본
+
+## 1.4.3 패키지 제작
+- Kotlin 2.4 호환 D8/R8 9.1.29를 고정하여 구형 D8의 Kotlin 메타데이터 재작성 오류를 방지한다.
+- 버전 정보는 release.properties에서 일원화한다. 기존 kr.cheomdan.ai 패키지 및 원본 서명키 정책을 유지한다.
+- Gradle 표준 빌드가 기본이며, 네트워크 등으로 AGP를 사용할 수 없을 때 공식 Android SDK 도구를 직접 사용하는 검증 패키지 스크립트가 있다.
+- 표준 Gradle 빌드 전 공식 https://storage.googleapis.com/r8-releases/raw/9.1.29/r8.jar 파일을 내려받고 SHA-256 `9a7d1e9e4c2d3ee05482b9695df5f4d8f92c22ebb74603d6be4eab0505467f1a` 검증 후 환경 변수 CHEOMDAN_R8_JAR에 절대 경로를 지정한다.
+- 서명키가 없으면 설치할 수 없는 검증용 unsigned APK만 만든다. 기존 앱을 삭제하거나 보안 검사를 끄지 않는다.
+- APK 파일 구조 검사, 실제 휴대폰에서 모델/음성/검색/알림 및 Play Protect 검사는 별개이다.
+
+## 1.4.2 기능 시험실
+- 파일 열람·분석, 제한 Kotlin 스크립트 실행, 통합 공개 검색, 예약 알림, 모델 없는 공개 자료 수집을 직접 실행할 수 있는 화면.
+- 1.4.1의 전문 분야별 JavaScript 개발실 및 기존 대화 기능 보존.
 
 ## 1.4.0 실제 JavaScript 엔진
 - /자바스크립트 print([1,2,3].map(x => x*2).join(",")) — 실제 ECMAScript 엔진의 계산, 함수, 배열, 객체, JSON, 반복·조건 및 알고리즘 처리.
