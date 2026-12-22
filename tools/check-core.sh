@@ -22,14 +22,15 @@ fetch kotlin-reflect.jar "$M/org/jetbrains/kotlin/kotlin-reflect/1.6.10/kotlin-r
 fetch kotlin-script-runtime.jar "$M/org/jetbrains/kotlin/kotlin-script-runtime/2.4.0/kotlin-script-runtime-2.4.0.jar" 196e8ecbf63daf477e34e67c2f871ee232ae7bf8b377432d876d1bbf9d273de3
 fetch kotlin-stdlib.jar "$M/org/jetbrains/kotlin/kotlin-stdlib/2.4.0/kotlin-stdlib-2.4.0.jar" ccb14ff83fabcb11458b798dbc9824748ccdffeec79c9aba789e6ed1cda86b1c
 fetch litert.aar "$G/com/google/ai/edge/litertlm/litertlm-android/0.19.1/litertlm-android-0.19.1.aar" 341f66349ac962e0b6733b8da419b045a4834fca2f7db0bd13e049ce1cfcca72
+fetch rhino.jar "$M/org/mozilla/rhino/1.8.1/rhino-1.8.1.jar" 98a06d42bdd69da15bf9c2a7812b4cfe648ca9e64fe8baaeb502a32b0ed2c8ac
 unzip -p "$J/litert.aar" classes.jar > "$J/litert.jar"
 A="$ROOT/app/src/main/java/kr/cheomdan/ai"; T="$ROOT/app/src/test/java/kr/cheomdan/ai"
 java -Xmx2g -cp "$J/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 \
-  -classpath "$J/kotlin-stdlib.jar:$J/litert.jar:$J/coroutines.jar:$J/json.jar:$J/annotations.jar" \
-  -d "$W/classes" "$A"/{BackupValidation,Brain,CheomdanAi,Dictation,Feeds,Fetch,Files,Prompt,Search,Store,ToolCommand,DocumentTools,ProgramTools,ResearchTools,DailyTools,ReminderTools,FileAnalysis,ScriptTools,AcademicSearch,CollaborationTools,VoiceDiagnostics,RoomLibrary,CombinedResearch,ScriptFile,ExportTools}.kt "$T"/*.kt
+  -classpath "$J/kotlin-stdlib.jar:$J/litert.jar:$J/coroutines.jar:$J/json.jar:$J/annotations.jar:$J/rhino.jar" \
+  -d "$W/classes" "$A"/{BackupValidation,Brain,CheomdanAi,Dictation,Feeds,Fetch,Files,Prompt,Search,Store,ToolCommand,DocumentTools,ProgramTools,ResearchTools,DailyTools,ReminderTools,FileAnalysis,ScriptTools,AcademicSearch,CollaborationTools,VoiceDiagnostics,RoomLibrary,CombinedResearch,ScriptFile,ExportTools,JavaScriptEngine}.kt "$T"/*.kt
 for i in 1 2; do
-  for test in CheomdanAiTest DocumentToolsTest ProgramToolsTest ResearchToolsTest DailyToolsTest ReminderToolsTest FileAnalysisTest ScriptToolsTest AcademicSearchTest CollaborationToolsTest VoiceDiagnosticsTest PracticalToolsTest ExportToolsTest; do
-    java -cp "$W/classes:$J/kotlin-stdlib.jar:$J/json.jar" "kr.cheomdan.ai.$test"
+  for test in CheomdanAiTest DocumentToolsTest ProgramToolsTest ResearchToolsTest DailyToolsTest ReminderToolsTest FileAnalysisTest ScriptToolsTest AcademicSearchTest CollaborationToolsTest VoiceDiagnosticsTest PracticalToolsTest ExportToolsTest JavaScriptEngineTest; do
+    java -cp "$W/classes:$J/kotlin-stdlib.jar:$J/json.jar:$J/rhino.jar" "kr.cheomdan.ai.$test"
   done
 done
 python3 - "$ROOT/app/src/main/assets/ui.html" "$W/ui.js" <<'PYCODE'

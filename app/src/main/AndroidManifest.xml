@@ -23,6 +23,7 @@
         android:usesCleartextTraffic="false">
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <service android:name=".JavaScriptService" android:exported="false" android:isolatedProcess="true" />
         <service android:name=".Night" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".ReminderJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".Keep" android:exported="false" android:foregroundServiceType="dataSync" />

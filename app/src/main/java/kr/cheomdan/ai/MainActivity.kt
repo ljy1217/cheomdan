@@ -237,6 +237,8 @@ class MainActivity : Activity() {
                 confirmTool("통합 검색", "한국어/영어 위키백과와 Crossref에 다음 검색어만 전송합니다. 파일이나 대화는 전송하지 않습니다.\n\n$a") { Home.io.execute { j.combinedSearch(text, a, room) } }
             }
             ToolCommand.Kind.FILE_ANALYSIS -> run({ j.documentAnalysis(a) })
+            ToolCommand.Kind.JAVASCRIPT -> confirmJavaScript(j,text,a,j.currentRoom())
+            ToolCommand.Kind.JAVASCRIPT_PICK -> run({ "JavaScript 파일을 선택하세요. 원문 확인 후 격리된 실행기에서 실행합니다." }, { pick(JS_DOC) })
             ToolCommand.Kind.SCRIPT_PICK -> run({ "스크립트 파일 선택. UTF-8 원문을 확인하고 승인해야 실행합니다." }, { pick(SCRIPT_DOC) })
             ToolCommand.Kind.SCRIPT -> run({ ScriptTools.run(a) })
             ToolCommand.Kind.ACADEMIC_SEARCH -> {
@@ -292,6 +294,15 @@ class MainActivity : Activity() {
         File(filesDir, "crash.txt").takeIf { it.isFile }?.let { appendLine(it.readText().take(3000)) }
     }
 
+    private fun confirmJavaScript(j: CheomdanAi, text: String, source: String, room: Int) {
+        if (source.isBlank() || source.toByteArray(Charsets.UTF_8).size > JavaScriptEngine.MAX_SOURCE_BYTES) {
+            toast("JavaScript 코드는 1~8192바이트까지 가능합니다."); return
+        }
+        confirmTool("JavaScript 프로그램 실행", "격리된 실행기에서 아래 코드만 실행합니다. 브라우저·Node.js·파일·인터넷 접근은 제공하지 않습니다.\n\n$source") {
+            Home.io.execute { j.executeJavaScript(text,source,room) { code, cancelled -> JavaScriptClient.run(applicationContext,code,cancelled) } }
+        }
+    }
+
     private fun chooseExport(j: CheomdanAi, selection: CheomdanAi.ExportSelection) {
         if (isFinishing || isDestroyed || commandDialog != null || pendingExport != null) return
         if (!j.exportStillCurrent(selection)) { toast("현재 대화에서 다시 선택하세요."); return }
@@ -314,7 +325,7 @@ class MainActivity : Activity() {
     }
 
     private fun start(i: Intent, code: Int) { try { startActivityForResult(i, code) } catch (_: Exception) { toast("이 일을 할 앱을 찾지 못했습니다.") } }
-    private fun pick(code: Int) = runOnUiThread { if (code in setOf(DOC, CHAT_DOC)) pendingDocRoom = Home.ai(this).currentRoom(); if (code == SCRIPT_DOC) pendingScriptRoom = Home.ai(this).currentRoom(); start(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")), code) }
+    private fun pick(code: Int) = runOnUiThread { if (code in setOf(DOC, CHAT_DOC)) pendingDocRoom = Home.ai(this).currentRoom(); if (code == SCRIPT_DOC || code == JS_DOC) pendingScriptRoom = Home.ai(this).currentRoom(); start(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")), code) }
 
     private fun info(u: Uri): Pair<String, Long> = contentResolver.query(u, null, null, null, null)?.use { c ->
         if (!c.moveToFirst()) return@use null
@@ -324,7 +335,7 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         val export = if (code == EXPORT_DOC) pendingExport.also { pendingExport = null } else null
-        val scriptRoom = if (code == SCRIPT_DOC) pendingScriptRoom.also { pendingScriptRoom = null } else null
+        val scriptRoom = if (code == SCRIPT_DOC || code == JS_DOC) pendingScriptRoom.also { pendingScriptRoom = null } else null
         val u = data?.data; if (result != RESULT_OK || u == null || u.scheme != "content") return
         val j = Home.ai(this)
         val selectedRoom = pendingDocRoom; if (code in setOf(DOC, CHAT_DOC)) pendingDocRoom = null
@@ -337,6 +348,11 @@ class MainActivity : Activity() {
                         require(bytes.size <= ExportTools.MAX_BYTES) { "저장할 내용이 너무 큽니다." }
                         (contentResolver.openOutputStream(u, "wt") ?: error("파일을 만들지 못했습니다.")).use { it.write(bytes) }
                         toast("선택한 파일에 저장했습니다.")
+                    }
+                    JS_DOC -> {
+                        require(scriptRoom != null && j.currentRoom() == scriptRoom) { "분야가 변경되었습니다. 파일을 다시 선택하세요." }
+                        val source = ScriptFile.decode(contentResolver.openInputStream(u)!!.use { it.readLimited(JavaScriptEngine.MAX_SOURCE_BYTES, "JavaScript 파일은 8192바이트까지 가능합니다.") })
+                        confirmJavaScript(j,"/자바스크립트파일",source,scriptRoom)
                     }
                     SCRIPT_DOC -> {
                         require(scriptRoom != null && j.currentRoom() == scriptRoom) { "스크립트 선택이 중단되었습니다. 현재 분야에서 다시 선택하세요." }
@@ -396,7 +412,7 @@ class MainActivity : Activity() {
     private companion object {
         const val APP_ORIGIN = "https://cheomdan-ai.invalid"
         const val APP_URL = "$APP_ORIGIN/"
-        const val MODEL = 1; const val DOC = 2; const val CHAT_DOC = 3; const val SAVE = 4; const val LOAD = 5; const val MIC = 6; const val NOTIFY = 7; const val SCRIPT_DOC = 8; const val EXPORT_DOC = 9
+        const val MODEL = 1; const val DOC = 2; const val CHAT_DOC = 3; const val SAVE = 4; const val LOAD = 5; const val MIC = 6; const val NOTIFY = 7; const val SCRIPT_DOC = 8; const val EXPORT_DOC = 9; const val JS_DOC = 10
         val LINKS = mapOf("e4b" to "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm?download=true", "e2b" to (CheomdanAi.BRAIN_URL + "?download=true"))
     }
 }

@@ -73,6 +73,15 @@ object CheomdanAiTest {
             val x=App(dir(),model=false); yes(x.j.runTool("/스크립트 repeat 3 { print 5 }",{ScriptTools.run("repeat 3 { print 5 }")})); x.j.settle()
             yes(x.msgs.last().getString("text").contains("실행 완료")); yes(x.msgs.last().getString("text").contains("5")); eq(x.brain.prompts.size,0)
         }
+        test("실제 JavaScript 실행 결과를 모델 없이 현재 분야 대화에 저장") {
+            val x=App(dir(),model=false)
+            val code="function sum(n){let s=0;for(let i=1;i<=n;i++)s+=i;return s}print(sum(100));"
+            yes(x.j.executeJavaScript("/자바스크립트 "+code,code,0){src,_->JavaScriptEngine.run(src)})
+            x.j.settle(); eq(x.msgs.last().getString("text"),"JavaScript 실행 완료\n5050"); eq(x.brain.prompts.size,0)
+            x.j.setRoom(1)
+            yes(!x.j.executeJavaScript("/자바스크립트 print(1)","print(1)",0){_,_->error("실행 금지")})
+        }
+
         test("완료 답변 파일 저장은 현재 대화 원문만 허용") {
             val x=App(dir(),model=false)
             val text="코드 답변\n```python\nprint(7)\n```"

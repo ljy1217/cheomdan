@@ -6,12 +6,13 @@ plugins {
 android {
     namespace = "kr.cheomdan.ai"
     compileSdk = 35
+    buildToolsVersion = "35.0.0"
     defaultConfig {
         applicationId = "kr.cheomdan.ai"
         minSdk = 29
         targetSdk = 35
-        versionCode = 201
-        versionName = "1.3.2"
+        versionCode = 202
+        versionName = "1.4.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     // 서명은 늘 같은 열쇠로 한다. 열쇠가 바뀌면 덮어 설치가 안 되고 기억이 지워진다.
@@ -29,4 +30,7 @@ android {
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
-dependencies { implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1") }
+dependencies {
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
+    implementation("org.mozilla:rhino:1.8.1")
+}

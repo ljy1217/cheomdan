@@ -279,6 +279,8 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     fun documentRead(selector: String): String = synchronized(lock) { DocumentTools.read(docs, currentRoom(), selector) }
     fun librarySearch(query: String): String = synchronized(lock) { RoomLibrary.search(docs, currentRoom(), query) }
     fun libraryRead(spec: String): String = synchronized(lock) { RoomLibrary.read(docs, currentRoom(), spec) }
+    fun executeJavaScript(text: String, source: String, expectedRoom: Int, execute: (String, () -> Boolean) -> String): Boolean =
+        runTool(text, { execute(source) { cancelled } }, expectedRoom = expectedRoom)
     fun combinedSearch(text: String, query: String, expectedRoom: Int): Boolean = runTool(text, { CombinedResearch.search(query, cancelled = { cancelled }) }, keepCancelledResult = true, expectedRoom = expectedRoom)
     fun documentAnalysis(spec: String): String = synchronized(lock) { FileAnalysis.analyze(docs, currentRoom(), spec) }
 
