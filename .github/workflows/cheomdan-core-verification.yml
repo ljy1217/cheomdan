@@ -23,7 +23,7 @@ jobs:
         run: bash tools/check-core.sh
   package:
     # Standard Android packaging, not publishing and no signing secrets.
-    if: github.ref == 'refs/heads/development/cheomdan-ai-integrated-1.4.3'
+    if: github.ref == 'refs/heads/development/cheomdan-ai-integrated-1.4.4'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -40,21 +40,11 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "${JAVA_HOME_17_X64:-}" ]; then export JAVA_HOME="$JAVA_HOME_17_X64"; export PATH="$JAVA_HOME/bin:$PATH"; fi
-          unset CHEOMDAN_AI_KEY CHEOMDAN_AI_KEY_PASSWORD
-          curl --fail --silent --show-error --location --retry 2 --max-time 120 https://storage.googleapis.com/r8-releases/raw/9.1.29/r8.jar -o /tmp/cheomdan-r8.jar
-          echo '9a7d1e9e4c2d3ee05482b9695df5f4d8f92c22ebb74603d6be4eab0505467f1a  /tmp/cheomdan-r8.jar' | sha256sum -c
-          export CHEOMDAN_R8_JAR=/tmp/cheomdan-r8.jar
-          ./gradlew --no-daemon --console=plain :app:assembleRelease
-          test -f app/build/outputs/apk/release/app-release-unsigned.apk
-          apk=app/build/outputs/apk/release/app-release-unsigned.apk
-          unzip -tq "$apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk" > /tmp/cheomdan-badging.txt
-          sed -n '1,20p' /tmp/cheomdan-badging.txt
-          sha256sum "$apk"
+          bash tools/build-independent-apk.sh --unsigned "$RUNNER_TEMP/cheomdan-output"
       - name: Save unsigned verification artifact only
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cheomdan-ai-1.4.3-unsigned-verification
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          name: cheomdan-ai-1.4.4-unsigned-verification
+          path: ${{ runner.temp }}/cheomdan-output/
           if-no-files-found: error
           retention-days: 7

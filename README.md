@@ -1,4 +1,11 @@
-# 첨단 AI 1.4.3 설치 패키지 검증 개발본
+# 첨단 AI 1.4.4 설치 패키지 개발본
+
+## 1.4.4 설치 패키지 제작
+- 표준 Gradle 기반 단일 빌드 명령: `bash tools/build-independent-apk.sh --unsigned 새출력폴더`.
+- Android SDK 35와 build-tools 35.0.0, JDK 17 필요. 공식 R8을 자동 다운로드하고 SHA-256 검증한다.
+- 기존 첨단 AI 서명키와 비밀번호, 이전 설치본에서 얻은 독립 검증된 인증서 SHA-256 지문을 환경 변수 `CHEOMDAN_AI_KEY`, `CHEOMDAN_AI_KEY_PASSWORD`, `CHEOMDAN_AI_CERT_SHA256`에 지정한 경우에만 `--signed`를 사용한다. 비밀번호는 채팅이나 저장소에 기록하지 않는다.
+- 서명 인증서 불일치 시 출력하지 않는다. 서명 성공도 보안 검사 통과나 실제 기기 설치 성공을 의미하지 않는다.
+- 기존 분할 엔진과 사전 제작 DEX는 보존만 한다. 현재 APK 빌드에는 사용하지 않는다.
 
 ## 1.4.3 패키지 제작
 - Kotlin 2.4 호환 D8/R8 9.1.29를 고정하여 구형 D8의 Kotlin 메타데이터 재작성 오류를 방지한다.
@@ -81,9 +88,9 @@ GPT 독립 개발 기준본. 기존 자로 1.9의 기능 소스를 이전했으�
 - 독립 업데이트/다운로드 예정 경로: https://github.com/ljy1217/cheomdan/releases/latest (아직 APK 미게시)
 - 서명: 기존 앱 키를 절대 재사용하지 않습니다. 독립 키 별칭 `cheomdan-ai`, 환경변수 `CHEOMDAN_AI_KEY`, `CHEOMDAN_AI_KEY_PASSWORD`.
 - Gradle 빌드: `./gradlew :app:assembleRelease` (Android SDK 및 독립 서명키 필요). 원본의 수동 빌드 도구는 별도 도구체인이 필요합니다.
-- 엔진 파일 복원: `bash tools/restore-engine.sh` (원본 SO를 네 조각에서 SHA-256 검증 후 복원).
+- 과거 버전 참고 (현재 빌드에 사용 금지) — 엔진 파일 복원: `bash tools/restore-engine.sh` (원본 SO를 네 조각에서 SHA-256 검증 후 복원).
 - 1.9.1 독립 APK는 원본 엔진을 그대로 사용해 Kotlin 2.4.0, R8 9.6.3, Android SDK 35로 빌드합니다. 실제 휴대폰 실행은 사용자 시험이 필요합니다.
-- 재현 빌드: 환경변수 `ANDROID_HOME`, `CHEOMDAN_TOOLCHAIN`, `CHEOMDAN_AI_KEY`, `CHEOMDAN_AI_KEY_PASSWORD`를 설정한 뒤 `bash tools/build-independent-apk.sh 출력디렉터리`. 서명키는 저장소 밖에서 보관합니다.
+- 현재 재현 빌드는 상단 1.4.4 명령을 사용한다. 서명키는 저장소 밖에서 보관한다.
 - 상단 이름 고정, 12개 전문 분야 메뉴, 분야별 파일 저장·검색 경로를 연결했습니다. AI 엔진은 하나이며 연구·공부 자동화의 추가 확장은 별도 작업입니다.
 
 ## 이전 원본 이력
