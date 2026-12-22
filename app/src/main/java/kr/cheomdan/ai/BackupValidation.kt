@@ -32,6 +32,18 @@ internal object BackupValidation {
             path == "daily.json" -> JSONObject(json).let { o ->
                 optionalNumber(o,"last")
                 if (o.has("seen")) { val a=array(o,"seen"); for (i in 0 until a.length()) if (a.opt(i) !is String) fail() }
+                if (o.has("collectionReport") && !o.isNull("collectionReport")) {
+                    val r = o.optJSONObject("collectionReport") ?: fail()
+                    text(r, "date"); text(r, "doc"); optionalBool(r, "stopped")
+                    if (number(r,"items") !in 0L..10000L) fail()
+                    val sources = array(r, "sources")
+                    if (sources.length() > 30) fail()
+                    each(sources) { src ->
+                        text(src,"name"); text(src,"topic")
+                        if (src.has("error")) text(src,"error")
+                        else if (number(src,"count") !in 0L..10000L) fail()
+                    }
+                }
                 if (o.has("report") && !o.isNull("report")) {
                     val r=o.optJSONObject("report") ?: fail()
                     text(r,"date"); for(k in listOf("items","made","dropped","left")) number(r,k)

@@ -194,6 +194,15 @@ class MainActivity : Activity() {
                         } catch (_: Exception) { toast("코드를 저장하지 못했습니다. 실행하지 않았습니다.") }
                     }
                 }
+                "labAction" -> {
+                    val room = a.getInt("room")
+                    if (room != j.currentRoom()) toast("전문 분야가 바뀌었습니다.")
+                    else try {
+                        val command = FeatureLab.command(a.getString("action"), a.optString("value"), a.optString("extra"))
+                        val parsed = ToolCommand.parse(command) ?: error("잘못된 명령")
+                        dispatchTool(j, command, parsed)
+                    } catch (e: IllegalArgumentException) { toast(e.message ?: "입력 내용을 확인하세요.") }
+                }
                 "stop" -> j.stop()
                 "again" -> j.again()
                 "newChat" -> j.newChat()
@@ -298,6 +307,13 @@ class MainActivity : Activity() {
             })
             ToolCommand.Kind.DAILY_STATUS -> { val state = j.state(); run({ DailyTools.status(state) }) }
             ToolCommand.Kind.DAILY_TOPICS -> run({ val topics = DailyTools.topics(a); j.setOption("topics", topics.joinToString(",")); val actual = j.state().optJSONArray("topics"); if (actual != null && topics.all { t -> (0 until actual.length()).any { actual.optString(it) == t } }) "연구 분야 저장: " + topics.joinToString(", ") else "연구 분야 저장 확인 실패." })
+            ToolCommand.Kind.DAILY_COLLECT -> {
+                val room = j.currentRoom()
+                if (getSystemService(ConnectivityManager::class.java).activeNetwork == null) { toast("인터넷 연결이 없습니다."); return }
+                confirmTool("공개 자료 수집", "선택한 분야의 등록된 공개 뉴스 및 논문 출처를 읽습니다. 대화와 파일은 전송하지 않으며 AI 분석은 실행하지 않습니다.") {
+                    Home.io.execute { j.collectOnly(text, room) }
+                }
+            }
             ToolCommand.Kind.DAILY_START -> {
                 if (j.state().optString("status") != "ready") { run({ "매일 공부는 모델 연결 후 시작할 수 있습니다. /공부상태에서 확인하세요." }); return }
                 if (getSystemService(ConnectivityManager::class.java).activeNetwork == null) { run({ "인터넷 연결이 없습니다." }); return }

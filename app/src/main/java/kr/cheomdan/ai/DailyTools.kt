@@ -24,6 +24,21 @@ object DailyTools {
     private fun label(o: JSONObject, key: String): String? = (o.opt(key) as? String)
         ?.replace(Regex("[\\p{Cc}\\p{Cf}]"), " ")?.trim()?.takeIf(String::isNotEmpty)?.take(100)
 
+    fun collectionStatus(report: JSONObject): String = buildString {
+        appendLine("공개 연구 자료 수집 기록 (AI 분석 없음)")
+        appendLine("날짜: ${label(report,"date") ?: "미확인"}")
+        appendLine("새로 저장한 자료: ${count(report,"items") ?: "미확인"}건")
+        if (report.optBoolean("stopped")) appendLine("사용자 중단 — 일부 출처만 처리했습니다.")
+        val sources = report.optJSONArray("sources")
+        if (sources == null || sources.length() == 0) appendLine("처리된 출처 없음")
+        else for (i in 0 until minOf(sources.length(), 30)) {
+            val src = sources.optJSONObject(i) ?: continue
+            appendLine("- ${label(src,"name") ?: "미확인"}: " +
+                if (src.has("error")) "실패 — ${label(src,"error") ?: "미확인"}" else "새 자료 ${count(src,"count") ?: "미확인"}건")
+        }
+        append("저장된 자료는 매일 공부 화면에서 확인하세요. 수집만으로 학습·검증 완료를 의미하지 않습니다.")
+    }
+
     /**
      * [state]는 CheomdanAi.state()의 스냅샷. 자동 연구 설정과 앱의 공용 상태,
      * 마지막 저장 보고서를 구분한다. 설정 켜짐 자체로 수집 성공을 주장하지 않는다.
@@ -47,6 +62,7 @@ object DailyTools {
         appendLine("앱 공용 작업 상태: $status")
         if (current == "studying") label(state, "detail")?.let { appendLine("작업 상세: $it") }
 
+        state.optJSONObject("collectionReport")?.let { appendLine(collectionStatus(it)); appendLine() }
         val report = state.optJSONObject("report")
         if (report == null || report.length() == 0) {
             append("저장된 연구 보고서가 없습니다. 아직 결과가 확인되지 않았습니다.")

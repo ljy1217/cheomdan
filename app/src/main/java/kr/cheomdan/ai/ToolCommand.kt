@@ -2,13 +2,13 @@ package kr.cheomdan.ai
 
 /** Only explicit user input is routed here. AI output, documents and web responses never become tool calls. */
 data class ToolCommand(val kind: Kind, val argument: String = "") {
-    enum class Kind { HELP, FILE_PICK, FILE_LIST, FILE_READ, FILE_ANALYSIS, LIBRARY_SEARCH, LIBRARY_READ, PROGRAM, SCRIPT, SCRIPT_PICK, JAVASCRIPT, JAVASCRIPT_PICK, WORKBENCH, WORKBENCH_RUN, SEARCH, ACADEMIC_SEARCH, COMBINED_SEARCH, COLLABORATE, VOICE_CHECK, REMINDER_ADD, REMINDER_LIST, REMINDER_CANCEL, DAILY_STATUS, DAILY_TOPICS, DAILY_START, DAILY_AUTO, INVALID }
+    enum class Kind { HELP, FILE_PICK, FILE_LIST, FILE_READ, FILE_ANALYSIS, LIBRARY_SEARCH, LIBRARY_READ, PROGRAM, SCRIPT, SCRIPT_PICK, JAVASCRIPT, JAVASCRIPT_PICK, WORKBENCH, WORKBENCH_RUN, SEARCH, ACADEMIC_SEARCH, COMBINED_SEARCH, COLLABORATE, VOICE_CHECK, REMINDER_ADD, REMINDER_LIST, REMINDER_CANCEL, DAILY_STATUS, DAILY_TOPICS, DAILY_START, DAILY_COLLECT, DAILY_AUTO, INVALID }
     companion object {
         private val keywords = mapOf(
             "도구" to Kind.HELP, "파일첨부" to Kind.FILE_PICK, "파일목록" to Kind.FILE_LIST,
             "파일읽기" to Kind.FILE_READ, "파일분석" to Kind.FILE_ANALYSIS, "자료검색" to Kind.LIBRARY_SEARCH, "자료열람" to Kind.LIBRARY_READ, "실행" to Kind.PROGRAM, "스크립트" to Kind.SCRIPT, "스크립트파일" to Kind.SCRIPT_PICK, "자바스크립트" to Kind.JAVASCRIPT, "자바스크립트파일" to Kind.JAVASCRIPT_PICK, "개발실" to Kind.WORKBENCH, "개발실실행" to Kind.WORKBENCH_RUN, "검색" to Kind.SEARCH, "논문검색" to Kind.ACADEMIC_SEARCH, "통합검색" to Kind.COMBINED_SEARCH, "협업" to Kind.COLLABORATE, "음성점검" to Kind.VOICE_CHECK,
             "예약" to Kind.REMINDER_ADD, "예약목록" to Kind.REMINDER_LIST, "예약취소" to Kind.REMINDER_CANCEL,
-            "공부상태" to Kind.DAILY_STATUS, "공부주제" to Kind.DAILY_TOPICS, "공부시작" to Kind.DAILY_START,
+            "공부상태" to Kind.DAILY_STATUS, "공부주제" to Kind.DAILY_TOPICS, "공부시작" to Kind.DAILY_START, "자료수집" to Kind.DAILY_COLLECT,
             "자동공부" to Kind.DAILY_AUTO)
         private val argRequired = setOf(Kind.FILE_READ, Kind.FILE_ANALYSIS, Kind.LIBRARY_SEARCH, Kind.LIBRARY_READ, Kind.PROGRAM, Kind.SCRIPT, Kind.JAVASCRIPT, Kind.SEARCH, Kind.ACADEMIC_SEARCH, Kind.COMBINED_SEARCH, Kind.COLLABORATE, Kind.REMINDER_ADD, Kind.REMINDER_CANCEL, Kind.DAILY_TOPICS, Kind.DAILY_AUTO)
         private val natural = mapOf("도구 도움말" to Kind.HELP,"파일 목록 보여줘" to Kind.FILE_LIST,
@@ -55,6 +55,7 @@ data class ToolCommand(val kind: Kind, val argument: String = "") {
             /예약취소 예약ID — 예약 취소
             /공부상태 — 실제 연구 상태·출처 보고
             /공부주제 양자,AI·알고리즘 — 연구 주제 선택
+            /자료수집 — 모델 없이 선택 분야의 공개 연구 자료 수집·저장
             /공부시작 — 현재 등록한 공개 출처 수집·공부 시작 (모델 준비 필요)
             /자동공부 켜기 — 동의 후 자동 연구 예약
             /자동공부 끄기 — 자동 연구 예약 취소

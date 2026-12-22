@@ -45,6 +45,7 @@ ol.steps{padding-left:22px;margin:6px 0}ol.steps li{margin:6px 0}
 #dlg{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end}#dlg.on{display:flex}#dlg>div{background:var(--paper);width:100%;max-height:88%;overflow-y:auto;border-radius:20px 20px 0 0;padding:20px 18px}#dlg h2{font-size:19px;margin:0 0 8px}#dlg p{margin:0 0 12px;white-space:pre-wrap}#dlg .b{display:flex;gap:8px;margin-top:14px}#dlg .b>*{flex:1}
 #toast{position:fixed;left:16px;right:16px;top:70px;box-shadow:0 4px 18px #0003;z-index:9;background:var(--ink);color:var(--paper);border-radius:12px;padding:12px 16px;opacity:0;pointer-events:none;transition:opacity .2s;font-size:15px}#toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.lab-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;display:flex;flex-direction:column;gap:10px}.lab-card h3{font-size:18px;margin:0}.lab-card p{font-size:14px;margin:0;color:var(--soft)}.lab-card input,.lab-card select,.lab-card textarea{font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;width:100%;min-width:0}.lab-card .lab-row{display:flex;gap:8px;flex-wrap:wrap}.lab-row button{flex:1 1 120px}.lab-status{font-size:13px;color:var(--soft);background:var(--tint);border-radius:12px;padding:10px}.lab-card .lab-code{font-family:monospace;word-break:normal;font-size:14px}
 </style></head><body><div id="app">
 <header><button class="ic" id="menu" aria-label="메뉴"></button><div><b id="ttl">첨단 AI</b><div id="st">준비 중</div></div><span class="pair"><button class="ic" id="new" aria-label="새 대화"></button><button class="ic" id="more" aria-label="더 보기"></button></span></header>
 <main id="m" aria-live="polite"></main>
@@ -78,10 +79,10 @@ if(/^\s*([-*_])\1{2,}\s*$/.test(l)){fl();o.append(el('hr'));i++;continue}
 if(/^\s*([-*•]|\d+[.)])\s+/.test(l)){fl();const num=/^\s*\d/.test(l),u=el(num?'ol':'ul');if(num)u.start=parseInt(l);const re=num?/^\s*\d+[.)]\s+/:/^\s*[-*•]\s+/;while(i<L.length&&re.test(L[i]))u.append(el('li',{cls:/^\s{2,}/.test(L[i])?'in':''},inline(L[i++].replace(re,''),src)));o.append(u);continue}
 if(!l.trim())fl();else p.push(l);i++}fl();return o}
 function hello(){const h=el('div',{cls:'hello'});const ow=S.owner;
-if(S.status=='none'||S.status=='failed'){h.append(el('h1',{},S.status=='none'?'버튼 하나만 누르면 됩니다':'두뇌가 열리지 않았습니다'),el('p',{},S.status=='none'?'첨단 AI의 두뇌를 처음 한 번만 받습니다. 그다음부터는 인터넷 없이 대답합니다.':S.detail));if(S.status=='failed')h.append(el('button',{cls:'sub',on:()=>call('open')},'다시 열기'));h.append(el('button',{cls:'go',style:'min-height:64px;font-size:19px',on:()=>call('fetchModel')},S.part>=0?'이어서 받기 ('+S.part+'%)':'시작하기'),el('p',{style:'font-size:15px'},'누르면 두뇌(2.6GB)를 받아서 연결까지 스스로 합니다. 와이파이에서 해 주세요.'),el('button',{cls:'acts',style:'color:var(--soft);min-height:44px;text-align:left;margin:0;text-decoration:underline',on:()=>call('pickModel')},'받아 둔 두뇌 파일이 있으면 넣기'));h.append(el('button',{cls:'sub',on:()=>open_('tools')},'실행 도구 (두뇌 없이 사용)'));if(S.part>=0)h.append(el('button',{cls:'sub',on:()=>call('diagnose')},'안 되면: 이유 복사하기'));return h}
+if(S.status=='none'||S.status=='failed'){h.append(el('h1',{},S.status=='none'?'버튼 하나만 누르면 됩니다':'두뇌가 열리지 않았습니다'),el('p',{},S.status=='none'?'첨단 AI의 두뇌를 처음 한 번만 받습니다. 그다음부터는 인터넷 없이 대답합니다.':S.detail));if(S.status=='failed')h.append(el('button',{cls:'sub',on:()=>call('open')},'다시 열기'));h.append(el('button',{cls:'go',style:'min-height:64px;font-size:19px',on:()=>call('fetchModel')},S.part>=0?'이어서 받기 ('+S.part+'%)':'시작하기'),el('p',{style:'font-size:15px'},'누르면 두뇌(2.6GB)를 받아서 연결까지 스스로 합니다. 와이파이에서 해 주세요.'),el('button',{cls:'acts',style:'color:var(--soft);min-height:44px;text-align:left;margin:0;text-decoration:underline',on:()=>call('pickModel')},'받아 둔 두뇌 파일이 있으면 넣기'));h.append(el('button',{cls:'sub',on:()=>open_('lab')},'기능 시험실 (두뇌 없이 사용)'));if(S.part>=0)h.append(el('button',{cls:'sub',on:()=>call('diagnose')},'안 되면: 이유 복사하기'));return h}
 if(S.status=='fetching'){h.append(el('h1',{},'두뇌를 받는 중 '+S.detail+'%'),el('div',{cls:'bar',style:'height:10px;margin:0'},el('i',{style:'width:'+S.detail+'%'})),el('p',{style:'color:var(--ink);font-weight:600'},S.note||''),el('p',{},'다른 앱을 써도 계속 받습니다. 다 받으면 스스로 연결합니다.'),el('button',{cls:'sub',on:()=>call('stop')},'잠시 멈추기'),el('button',{cls:'sub',on:()=>call('diagnose')},'안 되면: 이유 복사하기'));return h}
 if(S.status=='copying'||S.status=='opening'){h.append(el('h1',{},S.status=='copying'?'두뇌를 옮기는 중 '+S.detail+'%':S.detail),el('p',{},S.status=='copying'?'몇 분 걸립니다. 화면을 켜 둔 채 기다려 주세요.':'처음 여는 모델은 1분 넘게 걸릴 수 있습니다.'));if(S.status=='copying')h.append(el('div',{cls:'bar'},el('i',{style:'width:'+S.detail+'%'})));return h}
-h.append(el('h1',{},ow?ow+'님, 무엇을 할까요?':'무엇을 할까요?'));if(!ow)h.append(el('button',{cls:'big',on:()=>open_('set')},'먼저 이름을 알려 주세요'));
+h.append(el('h1',{},ow?ow+'님, 무엇을 할까요?':'무엇을 할까요?'),el('button',{cls:'big',on:()=>open_('lab')},'기능 시험실 · 파일 / 실행 / 검색 / 예약 / 공부'));if(!ow)h.append(el('button',{cls:'big',on:()=>open_('set')},'먼저 이름을 알려 주세요'));
 if(S.report&&S.report.notes.length)h.append(el('button',{cls:'big',on:()=>open_('daily')},el('b',{},'공부 보고 보기'),el('br'),S.report.date+' · 노트 '+S.report.notes.length+'개'));h.append(...['너는 누구야?','기억해: 나는 짧고 쉬운 답을 좋아해','오늘 할 일을 같이 정리해 줘'].map(t=>el('button',{cls:'big',on:()=>{$('q').value=t;grow();send()}},t)));return h}
 function resultLinks(m,i){
 const q=(C.messages[i-1]||{}).text||'',a=[];
@@ -102,7 +103,7 @@ function head(){const s=$('st'),t={none:'두뇌가 없습니다',fetching:'두�
 const w=working();$('send').replaceChildren(svg(w?'stop':'up'));$('send').setAttribute('aria-label',w?'멈추기':'보내기');btn()}
 function btn(){$('send').disabled=!working()&&!$('q').value.trim()}
 function side(){$('chats').replaceChildren(...(S.chats.length?S.chats.filter(c=>c.title.includes($('find').value.trim())).map(c=>el('div',{cls:'row'+(c.id==C.id?' on':'')},el('button',{on:()=>{call('openChat',{id:c.id});drawer(0)}},c.title),el('button',{cls:'ic','aria-label':'대화 지우기',on:()=>ask('이 대화를 지울까요?',c.title,'지우기',()=>call('deleteChat',{id:c.id}),1)},svg('del')))):[el('p',{style:'color:var(--soft);padding:0 12px'},'아직 나눈 대화가 없습니다.')]));
-$('ttl').textContent='첨단 AI';$('go').replaceChildren(...[['rooms','전문 분야 (12)','doc',''],['tools','실행 도구','set',''],['program','개발실','set',''],['daily','매일 공부','book',''],['docs','자료와 공부','doc',roomDocs().length],['mem','기억','mem',S.memories.length],['set','설정','set','']].map(x=>el('button',{on:()=>{drawer(0);open_(x[0])}},svg(x[2]),x[1],el('small',{},x[3]?x[3]+'개':''))))}
+$('ttl').textContent='첨단 AI';$('go').replaceChildren(...[['rooms','전문 분야 (12)','doc',''],['lab','기능 시험실','set',''],['tools','실행 도구','set',''],['program','개발실','set',''],['daily','매일 공부','book',''],['docs','자료와 공부','doc',roomDocs().length],['mem','기억','mem',S.memories.length],['set','설정','set','']].map(x=>el('button',{on:()=>{drawer(0);open_(x[0])}},svg(x[2]),x[1],el('small',{},x[3]?x[3]+'개':''))))}
 const field=(h,p,...k)=>el('div',{cls:'f'},el('b',{},h),p&&el('p',{},p),...k),none=t=>el('p',{style:'color:var(--soft)'},t),trash=(l,f)=>el('button',{cls:'ic','aria-label':l,on:f},svg('del'));
 let programRequest=0,programRoom=-1,programReady=false,programError='',programSource='';
 const programSize=()=>new TextEncoder().encode($('kprogram').value).length;
@@ -113,7 +114,45 @@ const programAction=run=>{
  if(run&&!source.trim()){toast('실행할 코드를 입력하세요.');return}
  call(run?'runProgramDraft':'saveProgramDraft',{room:programRoom,source,request:programRequest});
 };
+const labIdle=()=>['none','failed','ready'].includes(S.status);
+function labRun(action,value='',extra=''){
+ if(!labIdle())return toast('현재 작업이 끝난 뒤에 실행하세요.');
+ if(!nativePort)return toast('앱 연결을 확인하세요.');
+ call('labAction',{action,value,extra,room:roomId()});
+ open_('');
+}
+const labButton=(label,on,primary=false,disabled=false)=>el('button',{cls:primary?'go':'sub',disabled:disabled||!labIdle(),on},label);
+const labCard=(title,description,...children)=>el('section',{cls:'lab-card'},el('h3',{},title),el('p',{},description),...children);
+const labRow=(...children)=>el('div',{cls:'lab-row'},...children);
+function labView(){
+ const docs=roomDocs(),select=el('select',{id:'klabdoc','aria-label':'파일 선택'},el('option',{value:''},'파일 선택'),...docs.map(d=>el('option',{value:d.id},d.name)));
+ const keyword=el('input',{id:'klabkeyword',placeholder:'분석 검색어 (선택)',maxLength:120});
+ const code=el('textarea',{id:'klabcode',cls:'lab-code',rows:4,value:'repeat 3 { print 2+3 }','aria-label':'Kotlin 제한 스크립트'});
+ const search=el('input',{id:'klabsearch',placeholder:'예: 양자컴퓨터',maxLength:160});
+ const when=el('input',{id:'klabwhen',type:'datetime-local','aria-label':'예약 날짜와 시간'});
+ const title=el('input',{id:'klabtitle',placeholder:'알림 제목',maxLength:200});
+ const cancel=el('input',{id:'klabcancel',placeholder:'취소할 예약 ID',maxLength:64});
+ return [
+ el('div',{cls:'lab-status'},roomLabel()+' · '+(labIdle()?'실행 도구 사용 가능':'작업 중')+' · 결과는 현재 대화에 실제로 기록됩니다.'),
+ labCard('파일 업로드 · 열람','현재 전문 분야의 기기 파일을 직접 가져오고 원문과 통계를 확인합니다.',
+ labRow(labButton('파일 가져오기',()=>call('pickDoc'),true),labButton('파일 목록',()=>labRun('files'))),select,keyword,
+ labRow(labButton('원문 읽기',()=>{if(!select.value)return toast('먼저 자료를 선택하세요.');labRun('read',select.value)}),labButton('파일 분석',()=>{if(!select.value)return toast('먼저 자료를 선택하세요.');labRun('analysis',select.value,keyword.value)}))),
+ labCard('프로그램 실행','Kotlin 제한 실행기에서 계산·변수·반복·조건을 실행합니다. 기기 제어는 하지 않습니다.',code,
+ labRow(labButton('코드 실행',()=>labRun('script',code.value),true),labButton('JavaScript 개발실',()=>open_('program')))),
+ labCard('인터넷 검색','한국어·영어 위키백과 및 Crossref 공개 학술 정보. 전송 전 검색어를 확인합니다.',search,
+ labButton('통합 검색',()=>{if(!search.value.trim())return toast('검색어를 입력하세요.');labRun('search',search.value)},true)),
+ labCard('예약 · 알림','기기 현지 시간으로 실제 예약합니다. 알림 권한과 시스템 일정에 따라 전달될 수 있습니다.',when,title,
+ labRow(labButton('예약 등록',()=>{if(!when.value||!title.value.trim())return toast('시간과 제목을 입력하세요.');labRun('remind',when.value.replace('T',' '),title.value)},true),labButton('예약 목록',()=>labRun('reminders'))),
+ cancel,labButton('예약 취소',()=>{if(!cancel.value.trim())return toast('예약 ID를 입력하세요.');ask('예약을 취소할까요?',cancel.value,'취소하기',()=>labRun('cancel',cancel.value))})),
+ labCard('매일 공부','모델 없이 공개 자료를 수집하고, 모델이 준비되면 AI 연구를 시작합니다.',
+ labRow(labButton('자료 수집',()=>labRun('collect'),true),labButton('AI 공부 시작',()=>labRun('daily'),false,S.status!=='ready')),
+ labRow(labButton('연구 상태',()=>labRun('dailyStatus')),labButton('분야 · 자료 보기',()=>open_('daily'))),
+ labRow(labButton('자동 공부 켜기',()=>labRun('autoOn'),false,!!S.dailyOn),labButton('자동 공부 끄기',()=>labRun('autoOff'),false,!S.dailyOn)))
+ ];
+}
 const P={
+lab:['기능 시험실',labView],
+
 program:['개발실',()=>[
  el('b',{},roomLabel()+' · JavaScript'),
  el('p',{},'작성한 코드는 이 기기에만 저장됩니다. 실행은 승인 후 격리된 환경에서 진행됩니다.'),
@@ -131,6 +170,9 @@ rooms:['전문 분야',()=>[el('p',{},'분야를 선택하면 그 분야의 자�
 daily:['매일 공부',()=>{const R=S.report,st=S.status=='studying',te=S.status=='testing',Z=S.quiz||[],z=Z[Z.length-1];const tg=S.topics||[];
 return[el('p',{},'선택한 분야의 공개 뉴스와 연구 논문을 수집합니다. arXiv 사전공개 논문은 검증된 사실과 구분해 읽으세요. 인터넷 전체를 실시간 검색하지는 않습니다.'),el('label',{cls:'sw'},el('span',{},'밤마다 스스로 공부하기',el('small',{},'켜면 새벽 2시 이후, 충전 중이고 와이파이일 때 새 소식을 받아 공부합니다. 휴대폰을 껐다 켰으면 첨단 AI를 한 번 열어 주세요.')),el('input',{type:'checkbox',checked:S.dailyOn,onchange:e=>call('set',{key:'daily',value:e.target.checked+''})})),
 el('div',{cls:'tabs'},...(S.topicCatalog||['보안','반도체','프로그램']).map(t=>el('button',{cls:tg.includes(t)?'on':'','aria-pressed':tg.includes(t)+'',on:()=>call('set',{key:'topics',value:(tg.includes(t)?tg.filter(x=>x!=t):[...tg,t]).join(',')})},t))),
+el('button',{cls:'sub',disabled:!labIdle(),on:()=>labRun('collect')},'모델 없이 공개 자료 수집'),
+S.collectionReport&&field('마지막 자료 수집',S.collectionReport.date+' · 새 자료 '+S.collectionReport.items+'건 (AI 분석 없음)',...(S.collectionReport.sources||[]).map(x=>el('p',{},x.name+' · '+(x.error?'실패: '+x.error:'새 자료 '+x.count+'건')))),
+(S.dailyArticles||[]).length>0&&field('수집한 원문 · 현재 분야','최근 최대 40건',...(S.dailyArticles||[]).map(x=>el('button',{cls:'big',on:()=>call('source',{doc:x.doc,chunk:x.chunk})},x.topic+' · '+x.title))),
 st?field('공부하는 중',S.detail,el('button',{cls:'sub',on:()=>call('stop')},'멈추기')):el('button',{cls:'go w',style:'margin:8px 0 4px',disabled:S.status!='ready',on:()=>call('daily')},'지금 공부하기'),
 R?el('div',{cls:'f'},el('b',{},R.date+' 보고'),el('p',{},'새 소식 '+R.items+'개를 읽고 노트 '+R.notes.length+'개를 남겼습니다.'+(R.left?' 아직 못 읽은 것이 '+R.left+'개 있어 다음에 이어서 합니다.':'')),...(R.notes.length?R.notes.map(n=>el('div',{cls:'item',on:()=>call('source',{doc:R.doc,chunk:n.chunk})},el('div',{},el('span',{cls:'tag'},n.topic+' '),n.text))):[none('남긴 노트가 없습니다.')]),
 el('div',{},...R.sources.map(x=>el('p',{},x.name+' · '+(x.error?'실패: '+x.error:'새 자료 '+x.count+'개'))))):!st&&none('아직 공부한 적이 없습니다. "지금 공부하기"를 누르면 몇 분 뒤 이 자리에 보고가 나옵니다.'),

@@ -81,9 +81,23 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
             .put("note", fetchText).put("part", if (part.exists()) partPercent() else -1L).put("setup", settings.optBoolean("setup")).put("chat", chatId).put("chats", store.chatList(currentRoom()))
             .put("memories", JSONArray().apply { memories.reversed().forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("fix", it.fix)) } })
             .put("unknowns", JSONArray().apply { unknowns.reversed().forEach { put(it.text) } })
-            .put("dailyOn", settings.optBoolean("daily", false)).put("topics", JSONArray(topics())).put("topicCatalog", JSONArray(Feeds.topics)).put("report", daily.optJSONObject("report") ?: JSONObject.NULL).put("dailyLast", daily.optLong("last"))
+            .put("dailyOn", settings.optBoolean("daily", false)).put("topics", JSONArray(topics())).put("topicCatalog", JSONArray(Feeds.topics)).put("report", daily.optJSONObject("report") ?: JSONObject.NULL).put("dailyLast", daily.optLong("last")).put("collectionReport", daily.optJSONObject("collectionReport") ?: JSONObject.NULL)
             .put("quiz", JSONArray().apply { for (i in maxOf(0, quiz.length() - 10) until quiz.length()) put(quiz.getJSONObject(i)) })
             .put("room", currentRoom()).put("roomNames", JSONArray(ROOM_NAMES))
+            .put("dailyArticles", JSONArray().apply {
+                var count = 0
+                for (d in docs.filter { it.daily }) {
+                    for (i in d.chunks.indices.reversed()) {
+                        if (count >= 40) break
+                        if (!inRoomChunk(d,i)) continue
+                        put(JSONObject().put("doc",d.id).put("chunk",i)
+                            .put("title",d.chunks[i].lineSequence().drop(1).firstOrNull()?.take(200) ?: d.name)
+                            .put("topic",Feeds.topicOf(d.chunks[i]) ?: ""))
+                        count++
+                    }
+                    if (count >= 40) break
+                }
+            })
             .put("docs", JSONArray().apply { docs.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("chars", it.chars).put("chunks", it.chunks.size).put("notes", it.notes.size).put("studied", it.studied).put("daily", it.daily).put("room", it.room)) } })
     }
     private fun push() = emit(state())
@@ -687,14 +701,29 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
         }
     }
 
+    /** User-approved public feeds only. Reuses the existing durable daily library,
+     * without requiring a model or claiming that collected material was studied. */
+    fun collectOnly(text: String, expectedRoom: Int, web: (String) -> String = { Fetch.text(it) }): Boolean =
+        runTool(text, {
+            val (doc, sources) = collect(web, System.currentTimeMillis() + 120_000L) { cancelled }
+            val added = sources.objects().sumOf { it.optInt("count", 0) }
+            val report = JSONObject().put("date", today()).put("items", added)
+                .put("sources", sources).put("doc", doc?.id ?: "").put("stopped", cancelled)
+            synchronized(lock) {
+                daily.put("collectionReport", report)
+                store.saveDaily(daily)
+            }
+            DailyTools.collectionStatus(report)
+        }, keepCancelledResult = true, expectedRoom = expectedRoom)
+
     /** 처음 보는 글만, 주제마다 고르게 모아 오늘 자료 하나로 만든다. */
-    private fun collect(web: (String) -> String, end: Long): Pair<Doc?, JSONArray> {
+    private fun collect(web: (String) -> String, end: Long, stopped: () -> Boolean = { pauseStudy }): Pair<Doc?, JSONArray> {
         val seen = LinkedHashSet<String>(); synchronized(lock) { daily.optJSONArray("seen")?.let { a -> for (i in 0 until a.length()) seen += a.getString(i) } }
         val log = JSONArray(); val picked = ArrayList<FeedItem>(); val oldest = LocalDate.parse(today()).minusDays(14); val want = synchronized(lock) { topics() }
         for (s in Feeds.sources.filter { it.topic in want }) {
-            if (pauseStudy || System.currentTimeMillis() >= end) break
+            if (stopped() || System.currentTimeMillis() >= end) break
             try {
-                val all = Feeds.parse(s, web(s.url)); check(all.isNotEmpty()) { "읽을 글이 없음" }
+                val all = Feeds.parse(s, web(s.url)); if (stopped()) break; check(all.isNotEmpty()) { "읽을 글이 없음" }
                 val fresh = all.filter { it.link !in seen && "${it.topic}|${it.link}" !in seen &&
                     (it.date == null || it.date in oldest..LocalDate.parse(today())) }
                     .distinctBy { it.link }.sortedByDescending { it.date ?: LocalDate.MIN }.take(3)
