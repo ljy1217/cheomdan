@@ -102,9 +102,28 @@ function head(){const s=$('st'),t={none:'두뇌가 없습니다',fetching:'두�
 const w=working();$('send').replaceChildren(svg(w?'stop':'up'));$('send').setAttribute('aria-label',w?'멈추기':'보내기');btn()}
 function btn(){$('send').disabled=!working()&&!$('q').value.trim()}
 function side(){$('chats').replaceChildren(...(S.chats.length?S.chats.filter(c=>c.title.includes($('find').value.trim())).map(c=>el('div',{cls:'row'+(c.id==C.id?' on':'')},el('button',{on:()=>{call('openChat',{id:c.id});drawer(0)}},c.title),el('button',{cls:'ic','aria-label':'대화 지우기',on:()=>ask('이 대화를 지울까요?',c.title,'지우기',()=>call('deleteChat',{id:c.id}),1)},svg('del')))):[el('p',{style:'color:var(--soft);padding:0 12px'},'아직 나눈 대화가 없습니다.')]));
-$('ttl').textContent='첨단 AI';$('go').replaceChildren(...[['rooms','전문 분야 (12)','doc',''],['tools','실행 도구','set',''],['daily','매일 공부','book',''],['docs','자료와 공부','doc',roomDocs().length],['mem','기억','mem',S.memories.length],['set','설정','set','']].map(x=>el('button',{on:()=>{drawer(0);open_(x[0])}},svg(x[2]),x[1],el('small',{},x[3]?x[3]+'개':''))))}
+$('ttl').textContent='첨단 AI';$('go').replaceChildren(...[['rooms','전문 분야 (12)','doc',''],['tools','실행 도구','set',''],['program','개발실','set',''],['daily','매일 공부','book',''],['docs','자료와 공부','doc',roomDocs().length],['mem','기억','mem',S.memories.length],['set','설정','set','']].map(x=>el('button',{on:()=>{drawer(0);open_(x[0])}},svg(x[2]),x[1],el('small',{},x[3]?x[3]+'개':''))))}
 const field=(h,p,...k)=>el('div',{cls:'f'},el('b',{},h),p&&el('p',{},p),...k),none=t=>el('p',{style:'color:var(--soft)'},t),trash=(l,f)=>el('button',{cls:'ic','aria-label':l,on:f},svg('del'));
+let programRequest=0,programRoom=-1,programReady=false,programError='',programSource='';
+const programSize=()=>new TextEncoder().encode($('kprogram').value).length;
+const programAction=run=>{
+ if(!programReady||programRoom!==roomId()||!$('kprogram'))return;
+ const source=$('kprogram').value;
+ if(programSize()>8192){toast('코드는 8192바이트까지 가능합니다.');return}
+ if(run&&!source.trim()){toast('실행할 코드를 입력하세요.');return}
+ call(run?'runProgramDraft':'saveProgramDraft',{room:programRoom,source,request:programRequest});
+};
 const P={
+program:['개발실',()=>[
+ el('b',{},roomLabel()+' · JavaScript'),
+ el('p',{},'작성한 코드는 이 기기에만 저장됩니다. 실행은 승인 후 격리된 환경에서 진행됩니다.'),
+ el('textarea',{id:'kprogram',rows:14,value:programSource,disabled:!programReady,placeholder:'예: print([1,2,3].map(x => x * 2))',spellcheck:false,autocapitalize:'off',style:'width:100%;font-family:monospace;resize:vertical'}),
+ el('p',{},programError||(!programReady?'저장 코드 불러오는 중…':'최대 8192바이트 · 파일과 인터넷 접근 불가')),
+ el('button',{cls:'big',disabled:!programReady,on:()=>programAction(false)},'초안 저장'),
+ el('button',{cls:'big',disabled:!programReady||working(),on:()=>programAction(true)},'저장 후 코드 확인 및 실행'),
+ el('p',{},'저장하지 않은 수정 내용은 개발실을 닫으면 사라질 수 있습니다. 초안은 현재 앱 백업 파일에 포함되지 않습니다.')
+]],
+
 tools:['실행 도구',()=>[el('p',{},'입력할 명령을 선택하세요. 실행하기 전 내용을 바꿀 수 있습니다.'),...[
 ['파일 첨부','/파일첨부'],['파일 목록','/파일목록'],['문서 읽기','/파일읽기 '],['파일 분석','/파일분석 '],['자료 검색','/자료검색 '],['자료 열람','/자료열람 '],['제한 산술 실행','/실행 print 2+3*4'],['스크립트 실행','/스크립트 repeat 3 { print 2+3 }'],['스크립트 파일','/스크립트파일'],['JavaScript 실행','/자바스크립트 print([1,2,3].map(x => x*2))'],['JavaScript 파일','/자바스크립트파일'],['인터넷 검색','/검색 '],['논문 검색','/논문검색 '],['통합 검색','/통합검색 '],['전문가 협업','/협업 '],['음성 점검','/음성점검'],['예약 등록','/예약 '],['예약 목록','/예약목록'],['예약 취소','/예약취소 '],['매일 공부 상태','/공부상태'],['공부 시작','/공부시작'],['자동 공부 켜기','/자동공부 켜기'],['자동 공부 끄기','/자동공부 끄기'],['명령 도움말','/도구']
 ].map(([label,cmd])=>el('button',{cls:'big',on:()=>{open_('');$('q').value=cmd;grow();$('q').focus()}},label))]],
@@ -130,7 +149,7 @@ el('label',{cls:'sw'},el('span',{},'말로 물으면 소리로 대답하기',el(
 el('label',{cls:'sw'},el('span',{},'그래픽칩 쓰기',el('small',{},S.status=='none'?'빠릅니다. 문제가 있으면 끄세요.':S.gpu?'지금 그래픽칩으로 빠르게 움직입니다.':'지금은 일반 방식으로 움직입니다.')),el('input',{type:'checkbox',checked:S.backend!='cpu',onchange:e=>call('set',{key:'backend',value:e.target.checked?'auto':'cpu'})})),
 field('두뇌',S.model||'연결 안 됨',el('button',{cls:'sub',on:()=>open_('brain')},'두뇌 바꾸기')),
 field('백업',S.lastBackup?'마지막 백업: '+new Date(S.lastBackup).toLocaleDateString('ko'):'아직 백업하지 않았습니다. 앱을 지우면 기억도 지워집니다.',el('button',{cls:'go',on:backup},'백업하기'),el('button',{cls:'sub',on:()=>call('pickBackup')},'복원하기')),field('문제가 생기면','기기와 속도, 꺼진 이유만 복사합니다. 대화와 기억은 넣지 않습니다.',el('button',{cls:'sub',on:()=>call('diagnose')},'진단 복사')),el('p',{style:'color:var(--soft);font-size:14px'},'첨단 AI 1.8 · 인터넷은 두뇌와 새 소식을 받을 때만 씁니다. 대화와 기억은 밖으로 보내지 않습니다.')]}]};
-function open_(p){page=p;draw(1);side()}
+function open_(p){page=p;if(p==='program'){programRoom=roomId();programReady=false;programError='';programSource='';programRequest++;draw(1);call('loadProgramDraft',{room:programRoom,request:programRequest})}else draw(1);side()}
 function draw(top){$('page').className=page?'on':'';if(!page)return;const b=$('pb'),y=b.scrollTop,f=document.activeElement&&document.activeElement.id,keep={};b.querySelectorAll('[id^=k]').forEach(e=>keep[e.id]=e.value);if(!top&&f&&f[0]=='k'&&page!='docs')return;$('pt').textContent=page=='notes'?N.name:P[page][0];b.replaceChildren(...P[page][1]().filter(Boolean));if(!top)for(const k in keep)if($(k))$(k).value=keep[k];b.scrollTop=top?0:y}
 function drawer(o){document.body.classList.toggle('dr',!!o)}
 function dlg(...k){$('dlg').firstChild.replaceChildren(...k);$('dlg').className='on'}function shut(){$('dlg').className=''}
@@ -152,7 +171,7 @@ function drop(){const b=rec.base;unrec();$('q').value=b;grow()}
 function grow(){const q=$('q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,rec?innerHeight*.36:140)+'px';btn()}
 function send(){const spoke=!!rec;if(spoke){unrec();if(working())return toast('대답이 끝난 뒤에 ↑를 눌러 보내 주세요.')}if(working())return call('stop');const t=$('q').value.trim();if(!t)return;if(t.length>4000)return toast('글이 너무 깁니다. 조금 줄여 주세요.');if(!(isToolText(t)?['none','failed','ready'].includes(S.status):['ready','studying','testing'].includes(S.status)))return toast({none:'아직 두뇌가 없어서 대답할 수 없습니다. 위의 초록 버튼을 눌러 주세요.',failed:'두뇌가 열리지 않아 대답할 수 없습니다.'}[S.status]||'두뇌를 준비하는 중입니다. 조금만 기다려 주세요.');live='';aloud=spoke&&S.aloud;call('ask',{text:t,doc:attached?attached.id:''});$('q').value='';attach(null);grow()}
 function attach(a){attached=a;$('att').style.display=a?'flex':'none';if(a)$('att').firstChild.textContent=a.name}
-window.UI={on(e){switch(e.type){case'state':{const o=S.status;S=e;if(o!='answering'&&working())live='';head();side();draw();if(!C.messages.length)chat();if(o=='copying'||o=='opening'){if(S.status=='ready'&&page=='brain')open_('')}if((S.status=='copying'||S.status=='opening')&&page=='brain')open_('');break}case'chat':{const n=e.id!=C.id;C=e;if(!working())live='';if(n)live='';chat();if(n)$('m').scrollTop=$('m').scrollHeight;side();if(aloud&&S.status=='ready'){const l=C.messages[C.messages.length-1];aloud=false;if(l&&l.role=='assistant'&&!l.stopped)call('speak',{text:l.text})}break}
+window.UI={on(e){switch(e.type){case'programOpen':open_('program');break;case'programRunApproved':if(page==='program'&&e.room===programRoom&&e.room===roomId()&&e.request===programRequest)open_('');break;case'programDraft':if(page==='program'&&e.room===programRoom&&e.room===roomId()&&e.request===programRequest){programReady=!e.error;programError=e.error||'';programSource=e.source||'';draw(1)}break;case'state':{const o=S.status;S=e;if(page==='program'&&programRoom!==roomId())open_('');if(o!='answering'&&working())live='';head();side();draw();if(!C.messages.length)chat();if(o=='copying'||o=='opening'){if(S.status=='ready'&&page=='brain')open_('')}if((S.status=='copying'||S.status=='opening')&&page=='brain')open_('');break}case'chat':{const n=e.id!=C.id;C=e;if(!working())live='';if(n)live='';chat();if(n)$('m').scrollTop=$('m').scrollHeight;side();if(aloud&&S.status=='ready'){const l=C.messages[C.messages.length-1];aloud=false;if(l&&l.role=='assistant'&&!l.stopped)call('speak',{text:l.text})}break}
 case'piece':if(e.id==C.id){live=e.text;drawLive()}break;case'speaking':speaking=e.text;if(!C.messages.length||!working())chat();break;case'listenEnd':unrec();if(e.text)toast(e.text);break;case'heard':heard(e.text);break;case'toast':toast(e.text);break;case'source':{const u=(e.text.match(/\n원문: (https:\/\/\S+)\s*$/)||[])[1];if(u)e.text=e.text.replace(/\n원문: https:\/\/\S+\s*$/,'');dlg(el('h2',{},e.name),el('p',{},e.text),u&&el('button',{cls:'sub',style:'width:100%',on:()=>call('openUrl',{url:u})},'원문 열기 ('+u.split('/')[2]+')'),el('div',{cls:'b'},el('button',{cls:'go',on:shut},'닫기')));break}case'notes':N=e;page=='notes'?draw():open_('notes');break;case'attach':attach(e);$('q').focus();btn();break;
 case'metered':ask('지금 와이파이가 아닙니다','데이터 2.6GB를 쓰게 됩니다. 그래도 받을까요?','받기',()=>call('fetchModel',{anyway:true}));break;case'restore':{const p=el('input',{type:'password',placeholder:'비밀번호',autocomplete:'off'});dlg(el('h2',{},'복원하기'),el('p',{},'지금 첨단 AI의 기억, 대화, 자료가 모두 백업 파일의 것으로 바뀝니다.'),...(e.locked?[p]:[]),el('div',{cls:'b'},el('button',{cls:'sub',on:shut},'그만두기'),el('button',{cls:'go',on:()=>{shut();call('restore',{password:p.value})}},'복원')));break}}},
 back(){if(rec){drop();return true}if($('dlg').className){shut();return true}if(page){page=='notes'||page=='unk'?open_('docs'):page=='brain'&&S.model?open_('set'):open_('');return true}if(document.body.classList.contains('dr')){drawer(0);return true}return false}};

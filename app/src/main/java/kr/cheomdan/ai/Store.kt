@@ -42,6 +42,35 @@ class Store(val root: File) {
         }
     }
 
+    // A single explicitly saved, private JavaScript draft per expert room.
+    private fun programDraftFile(room: Int): File {
+        require(room in 0..11) { "잘못된 전문 분야입니다." }
+        return File(root, "program-drafts/room-$room.js")
+    }
+    fun programDraft(room: Int): String {
+        val f = programDraftFile(room)
+        if (!f.exists()) return ""
+        require(f.isFile && f.length() <= 8192) { "저장된 코드의 크기가 올바르지 않습니다." }
+        return f.inputStream().use { input ->
+            val buffer = java.io.ByteArrayOutputStream()
+            val chunk = ByteArray(1024)
+            while (true) {
+                val n = input.read(chunk)
+                if (n < 0) break
+                require(buffer.size() + n <= 8192)
+                buffer.write(chunk, 0, n)
+            }
+            val bytes = buffer.toByteArray()
+            require(bytes.size <= 8192)
+            Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+        }
+    }
+    fun saveProgramDraft(room: Int, source: String) {
+        val f = programDraftFile(room)
+        require(source.toByteArray(Charsets.UTF_8).size <= 8192) { "코드는 8192바이트까지 저장할 수 있습니다." }
+        write(f, source)
+    }
+
     // 설정
     private val settingsFile = File(root, "settings.json")
     fun settings(): JSONObject = read(settingsFile, JSONObject()) { JSONObject(it) }

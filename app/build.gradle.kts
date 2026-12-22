@@ -11,8 +11,8 @@ android {
         applicationId = "kr.cheomdan.ai"
         minSdk = 29
         targetSdk = 35
-        versionCode = 202
-        versionName = "1.4.0"
+        versionCode = 203
+        versionName = "1.4.1"
         ndk { abiFilters += "arm64-v8a" }
     }
     // 서명은 늘 같은 열쇠로 한다. 열쇠가 바뀌면 덮어 설치가 안 되고 기억이 지워진다.

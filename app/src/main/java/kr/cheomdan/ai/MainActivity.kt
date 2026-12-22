@@ -167,6 +167,33 @@ class MainActivity : Activity() {
                 "exam" -> j.exam()
                 "openUrl" -> { val u = Uri.parse(a.getString("url")); if (u.scheme == "https") runOnUiThread { start(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE), 0) } }
                 "ask" -> { val text = a.getString("text"); val cmd = ToolCommand.parse(text); if (cmd == null) j.ask(text, a.optString("doc").ifEmpty { null }) else dispatchTool(j, text, cmd) }
+                "loadProgramDraft" -> {
+                    val room = a.getInt("room")
+                    val request = a.getInt("request")
+                    val event = JSONObject().put("type", "programDraft").put("room", room).put("request", request)
+                    try { event.put("source", j.programDraft(room)) }
+                    catch (_: Exception) { event.put("error", "코드를 불러오지 못했습니다. 분야를 확인하고 다시 열어 주세요.") }
+                    runOnUiThread { show(event) }
+                }
+                "saveProgramDraft" -> {
+                    val room = a.getInt("room")
+                    try {
+                        j.saveProgramDraft(room, a.getString("source"))
+                        toast("현재 전문 분야에 코드를 저장했습니다.")
+                    } catch (_: Exception) { toast("코드를 저장하지 못했습니다. 분야와 8192바이트 제한을 확인하세요.") }
+                }
+                "runProgramDraft" -> {
+                    val room = a.getInt("room")
+                    if (room != j.currentRoom()) toast("전문 분야가 바뀌었습니다.")
+                    else {
+                        val source = a.getString("source")
+                        if (source.isBlank()) toast("실행할 코드를 입력하세요.")
+                        else try {
+                            j.saveProgramDraft(room, source)
+                            confirmJavaScript(j, "/개발실실행", source, room) { show(JSONObject().put("type", "programRunApproved").put("room", room).put("request", a.getInt("request"))) }
+                        } catch (_: Exception) { toast("코드를 저장하지 못했습니다. 실행하지 않았습니다.") }
+                    }
+                }
                 "stop" -> j.stop()
                 "again" -> j.again()
                 "newChat" -> j.newChat()
@@ -237,6 +264,8 @@ class MainActivity : Activity() {
                 confirmTool("통합 검색", "한국어/영어 위키백과와 Crossref에 다음 검색어만 전송합니다. 파일이나 대화는 전송하지 않습니다.\n\n$a") { Home.io.execute { j.combinedSearch(text, a, room) } }
             }
             ToolCommand.Kind.FILE_ANALYSIS -> run({ j.documentAnalysis(a) })
+            ToolCommand.Kind.WORKBENCH -> show(JSONObject().put("type", "programOpen"))
+            ToolCommand.Kind.WORKBENCH_RUN -> toast("개발실에서 직접 코드를 선택하여 실행하세요.")
             ToolCommand.Kind.JAVASCRIPT -> confirmJavaScript(j,text,a,j.currentRoom())
             ToolCommand.Kind.JAVASCRIPT_PICK -> run({ "JavaScript 파일을 선택하세요. 원문 확인 후 격리된 실행기에서 실행합니다." }, { pick(JS_DOC) })
             ToolCommand.Kind.SCRIPT_PICK -> run({ "스크립트 파일 선택. UTF-8 원문을 확인하고 승인해야 실행합니다." }, { pick(SCRIPT_DOC) })
@@ -294,11 +323,12 @@ class MainActivity : Activity() {
         File(filesDir, "crash.txt").takeIf { it.isFile }?.let { appendLine(it.readText().take(3000)) }
     }
 
-    private fun confirmJavaScript(j: CheomdanAi, text: String, source: String, room: Int) {
+    private fun confirmJavaScript(j: CheomdanAi, text: String, source: String, room: Int, onConfirm: (() -> Unit)? = null) {
         if (source.isBlank() || source.toByteArray(Charsets.UTF_8).size > JavaScriptEngine.MAX_SOURCE_BYTES) {
             toast("JavaScript 코드는 1~8192바이트까지 가능합니다."); return
         }
         confirmTool("JavaScript 프로그램 실행", "격리된 실행기에서 아래 코드만 실행합니다. 브라우저·Node.js·파일·인터넷 접근은 제공하지 않습니다.\n\n$source") {
+            onConfirm?.invoke()
             Home.io.execute { j.executeJavaScript(text,source,room) { code, cancelled -> JavaScriptClient.run(applicationContext,code,cancelled) } }
         }
     }

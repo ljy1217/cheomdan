@@ -279,6 +279,14 @@ class CheomdanAi(private val base: File, private val brain: Brain, private val t
     fun documentRead(selector: String): String = synchronized(lock) { DocumentTools.read(docs, currentRoom(), selector) }
     fun librarySearch(query: String): String = synchronized(lock) { RoomLibrary.search(docs, currentRoom(), query) }
     fun libraryRead(spec: String): String = synchronized(lock) { RoomLibrary.read(docs, currentRoom(), spec) }
+    fun programDraft(room: Int): String = synchronized(lock) {
+        require(room == currentRoom()) { "현재 전문 분야에서만 코드를 열 수 있습니다." }
+        store.programDraft(room)
+    }
+    fun saveProgramDraft(room: Int, source: String) = synchronized(lock) {
+        require(room == currentRoom()) { "현재 전문 분야에서만 코드를 저장할 수 있습니다." }
+        store.saveProgramDraft(room, source)
+    }
     fun executeJavaScript(text: String, source: String, expectedRoom: Int, execute: (String, () -> Boolean) -> String): Boolean =
         runTool(text, { execute(source) { cancelled } }, expectedRoom = expectedRoom)
     fun combinedSearch(text: String, query: String, expectedRoom: Int): Boolean = runTool(text, { CombinedResearch.search(query, cancelled = { cancelled }) }, keepCancelledResult = true, expectedRoom = expectedRoom)

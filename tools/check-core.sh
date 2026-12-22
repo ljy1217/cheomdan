@@ -29,7 +29,7 @@ java -Xmx2g -cp "$J/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no
   -classpath "$J/kotlin-stdlib.jar:$J/litert.jar:$J/coroutines.jar:$J/json.jar:$J/annotations.jar:$J/rhino.jar" \
   -d "$W/classes" "$A"/{BackupValidation,Brain,CheomdanAi,Dictation,Feeds,Fetch,Files,Prompt,Search,Store,ToolCommand,DocumentTools,ProgramTools,ResearchTools,DailyTools,ReminderTools,FileAnalysis,ScriptTools,AcademicSearch,CollaborationTools,VoiceDiagnostics,RoomLibrary,CombinedResearch,ScriptFile,ExportTools,JavaScriptEngine}.kt "$T"/*.kt
 for i in 1 2; do
-  for test in CheomdanAiTest DocumentToolsTest ProgramToolsTest ResearchToolsTest DailyToolsTest ReminderToolsTest FileAnalysisTest ScriptToolsTest AcademicSearchTest CollaborationToolsTest VoiceDiagnosticsTest PracticalToolsTest ExportToolsTest JavaScriptEngineTest; do
+  for test in CheomdanAiTest DocumentToolsTest ProgramToolsTest ResearchToolsTest DailyToolsTest ReminderToolsTest FileAnalysisTest ScriptToolsTest AcademicSearchTest CollaborationToolsTest VoiceDiagnosticsTest PracticalToolsTest ExportToolsTest JavaScriptEngineTest ProgramDraftTest; do
     java -cp "$W/classes:$J/kotlin-stdlib.jar:$J/json.jar:$J/rhino.jar" "kr.cheomdan.ai.$test"
   done
 done

@@ -2,11 +2,11 @@ package kr.cheomdan.ai
 
 /** Only explicit user input is routed here. AI output, documents and web responses never become tool calls. */
 data class ToolCommand(val kind: Kind, val argument: String = "") {
-    enum class Kind { HELP, FILE_PICK, FILE_LIST, FILE_READ, FILE_ANALYSIS, LIBRARY_SEARCH, LIBRARY_READ, PROGRAM, SCRIPT, SCRIPT_PICK, JAVASCRIPT, JAVASCRIPT_PICK, SEARCH, ACADEMIC_SEARCH, COMBINED_SEARCH, COLLABORATE, VOICE_CHECK, REMINDER_ADD, REMINDER_LIST, REMINDER_CANCEL, DAILY_STATUS, DAILY_TOPICS, DAILY_START, DAILY_AUTO, INVALID }
+    enum class Kind { HELP, FILE_PICK, FILE_LIST, FILE_READ, FILE_ANALYSIS, LIBRARY_SEARCH, LIBRARY_READ, PROGRAM, SCRIPT, SCRIPT_PICK, JAVASCRIPT, JAVASCRIPT_PICK, WORKBENCH, WORKBENCH_RUN, SEARCH, ACADEMIC_SEARCH, COMBINED_SEARCH, COLLABORATE, VOICE_CHECK, REMINDER_ADD, REMINDER_LIST, REMINDER_CANCEL, DAILY_STATUS, DAILY_TOPICS, DAILY_START, DAILY_AUTO, INVALID }
     companion object {
         private val keywords = mapOf(
             "도구" to Kind.HELP, "파일첨부" to Kind.FILE_PICK, "파일목록" to Kind.FILE_LIST,
-            "파일읽기" to Kind.FILE_READ, "파일분석" to Kind.FILE_ANALYSIS, "자료검색" to Kind.LIBRARY_SEARCH, "자료열람" to Kind.LIBRARY_READ, "실행" to Kind.PROGRAM, "스크립트" to Kind.SCRIPT, "스크립트파일" to Kind.SCRIPT_PICK, "자바스크립트" to Kind.JAVASCRIPT, "자바스크립트파일" to Kind.JAVASCRIPT_PICK, "검색" to Kind.SEARCH, "논문검색" to Kind.ACADEMIC_SEARCH, "통합검색" to Kind.COMBINED_SEARCH, "협업" to Kind.COLLABORATE, "음성점검" to Kind.VOICE_CHECK,
+            "파일읽기" to Kind.FILE_READ, "파일분석" to Kind.FILE_ANALYSIS, "자료검색" to Kind.LIBRARY_SEARCH, "자료열람" to Kind.LIBRARY_READ, "실행" to Kind.PROGRAM, "스크립트" to Kind.SCRIPT, "스크립트파일" to Kind.SCRIPT_PICK, "자바스크립트" to Kind.JAVASCRIPT, "자바스크립트파일" to Kind.JAVASCRIPT_PICK, "개발실" to Kind.WORKBENCH, "개발실실행" to Kind.WORKBENCH_RUN, "검색" to Kind.SEARCH, "논문검색" to Kind.ACADEMIC_SEARCH, "통합검색" to Kind.COMBINED_SEARCH, "협업" to Kind.COLLABORATE, "음성점검" to Kind.VOICE_CHECK,
             "예약" to Kind.REMINDER_ADD, "예약목록" to Kind.REMINDER_LIST, "예약취소" to Kind.REMINDER_CANCEL,
             "공부상태" to Kind.DAILY_STATUS, "공부주제" to Kind.DAILY_TOPICS, "공부시작" to Kind.DAILY_START,
             "자동공부" to Kind.DAILY_AUTO)
@@ -43,6 +43,7 @@ data class ToolCommand(val kind: Kind, val argument: String = "") {
             /스크립트 repeat 3 { print 2+3 } — 안전한 전용 스크립트; 임의 시스템 코드 실행 불가
             /스크립트파일 — UTF-8 스크립트 파일 선택, 원문 확인 후 제한 실행
             /자바스크립트 print([1,2,3].map(x => x*2)) — 실제 JavaScript 계산, 함수·배열·객체·JSON. 격리 환경, 외부 접근 없음
+            /개발실 — 분야별 JavaScript 코드 편집·저장·승인 실행
             /자바스크립트파일 — UTF-8 파일 선택 후 확인하여 실행
             /검색 양자컴퓨터 — 위키백과로 검색어만 전송, 별도 확인 필요
             /논문검색 quantum computing — Crossref 학술 서지정보, 검색어만 전송
